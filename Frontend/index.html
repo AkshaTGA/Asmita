@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="/asmita-logo.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Asmita 2026 — Annual Sports Fest | IIIT Allahabad</title>
+    <meta name="description" content="Asmita 2026 — The Annual Sports Fest of IIIT Allahabad. Experience intense collegiate athletics, tournament leaderboards, live scores, and campus events." />
+    <meta property="og:title" content="Asmita 2026 — Annual Sports Fest | IIIT Allahabad" />
+    <meta property="og:description" content="Official platform for Asmita 2026, the premier collegiate sports fest of IIIT Allahabad." />
+    <meta property="og:type" content="website" />
+    <meta name="theme-color" content="#F3EBDD" />
+    <!-- Poster display (Anton) + editorial/body fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;500;600;700;800;900&family=Big+Shoulders+Display:wght@700;800&family=Fraunces:ital,wght@1,400&display=swap"
+      rel="stylesheet"
+    />
+    <!-- Hero plates: start downloading before the JS bundle runs -->
+    <link rel="preload" as="image" type="image/webp" href="/images/poster/panel-run.webp?v=6" fetchpriority="high" />
+    <link rel="preload" as="image" type="image/webp" href="/images/poster/panel-shuttle.webp?v=6" fetchpriority="high" />
+    <link rel="preload" as="image" type="image/webp" href="/images/poster/panel-leap.webp?v=6" fetchpriority="high" />
+    <link rel="preload" as="image" type="image/webp" href="/images/poster/panel-hoop.webp?v=6" fetchpriority="high" />
+    <link rel="preload" as="image" type="image/webp" href="/images/poster/panel-reach.webp?v=6" fetchpriority="high" />
+    <!-- Leaflet CSS -->
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+      crossorigin=""
+    />
+  </head>
+  <body class="min-h-screen antialiased">
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

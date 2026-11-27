@@ -1,0 +1,153 @@
+/* FIFA-style knockout bracket, in the ASMITA poster palette. */
+.ax-bk {
+  --g: 24px;           /* gap between rounds (connector length) */
+  --w: 148px;          /* match card width */
+  --line: #C9B79A;
+  --line-hot: #E0262B;
+  font-family: 'Archivo', system-ui, sans-serif;
+  color: #14213D;
+  background: #FFFBF3;
+  border: 2px solid #14213D;
+  padding: 18px 0 22px;
+  position: relative;
+}
+.ax-bk__scroll { overflow-x: auto; padding: 0 10px 6px; }
+.ax-bk__heads,
+.ax-bk__grid {
+  display: grid;
+  grid-template-columns: repeat(3, var(--w)) 210px repeat(3, var(--w));
+  column-gap: var(--g);
+  width: max-content;
+  margin: 0 auto;
+}
+.ax-bk__heads {
+  padding: 0 0 14px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid #E2D5BE;
+  font: 800 0.66rem/1 'Archivo', sans-serif;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #5E6378;
+  text-align: center;
+}
+.ax-bk__heads-mid { color: #E0262B; }
+
+.ax-bk__half { display: contents; }
+.ax-bk__round, .ax-bk__centre { grid-row: 1; }
+.ax-bk__round { display: flex; flex-direction: column; min-height: 560px; }
+.ax-bk__centre { grid-column: 4; }
+.ax-bk__half--right .ax-bk__round--sf { grid-column: 5; }
+.ax-bk__half--right .ax-bk__round--qf { grid-column: 6; }
+.ax-bk__half--right .ax-bk__round--r16 { grid-column: 7; }
+.ax-bk__pair,
+.ax-bk__single { position: relative; flex: 1; display: flex; flex-direction: column; }
+.ax-bk__slot { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 8px 0; }
+.ax-bk__code {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  font: 700 0.6rem 'Archivo', sans-serif;
+  color: #8C8A90;
+  letter-spacing: 0.08em;
+}
+.ax-bk__half--left .ax-bk__code { left: -30px; }
+.ax-bk__half--right .ax-bk__code { right: -30px; }
+.ax-bk__code { display: none; }
+
+/* connectors: card → out, pair joins, → into next round */
+.ax-bk__slot::after,
+.ax-bk__round:not(.ax-bk__round--r16) .ax-bk__slot::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: calc(var(--g) / 2);
+  border-top: 2px solid var(--line);
+}
+.ax-bk__half--left .ax-bk__slot::after { right: calc(var(--g) / -2); }
+.ax-bk__half--left .ax-bk__slot::before { left: calc(var(--g) / -2); }
+.ax-bk__half--right .ax-bk__slot::after { left: calc(var(--g) / -2); }
+.ax-bk__half--right .ax-bk__slot::before { right: calc(var(--g) / -2); }
+.ax-bk__pair::after {
+  content: '';
+  position: absolute;
+  top: 25%;
+  bottom: 25%;
+  border-left: 2px solid var(--line);
+}
+.ax-bk__half--left .ax-bk__pair::after { right: calc(var(--g) / -2); }
+.ax-bk__half--right .ax-bk__pair::after { left: calc(var(--g) / -2); }
+
+/* centre */
+.ax-bk__centre { display: flex; flex-direction: column; justify-content: center; gap: 26px; padding: 0 4px; }
+.ax-bk__centre .ax-bk__slot { flex: 0 0 auto; }
+.ax-bk__centre .ax-bk__slot::after,
+.ax-bk__centre .ax-bk__slot::before { display: none; }
+.ax-bk__centre .ax-bk__code { display: none; }
+
+/* cards */
+.ax-bk__match {
+  display: block;
+  width: 100%;
+  padding: 7px 10px 6px;
+  background: #fff;
+  border: 1.5px solid #E2D5BE;
+  border-radius: 4px;
+  color: inherit;
+  text-decoration: none;
+  box-shadow: 0 6px 14px -12px rgba(20, 33, 61, 0.5);
+  transition: border-color 0.25s, box-shadow 0.25s, transform 0.25s;
+}
+a.ax-bk__match:hover { border-color: #14213D; transform: translateY(-2px); box-shadow: 0 12px 20px -14px rgba(20, 33, 61, 0.6); }
+.ax-bk__match.is-tbd { background: #FBF6EC; border-style: dashed; }
+.ax-bk__match.is-path { border-color: var(--line-hot); box-shadow: 0 0 0 3px rgba(224, 38, 43, 0.14); }
+.ax-bk__status {
+  margin: 0 0 4px;
+  font: 600 0.62rem 'Archivo', sans-serif;
+  color: #8C8A90;
+  letter-spacing: 0.02em;
+}
+.ax-bk__status.is-live { color: #E0262B; font-weight: 800; }
+.ax-bk__status.is-live::before { content: '● '; }
+.ax-bk__team {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  font: 700 0.78rem 'Archivo', sans-serif;
+  cursor: default;
+}
+.ax-bk__team + .ax-bk__team { border-top: 1px solid #F0E7D7; }
+.ax-bk__name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; letter-spacing: 0.03em; }
+.is-tbd .ax-bk__name { color: #A8A29A; font-weight: 600; }
+.ax-bk__score { font: 400 0.95rem 'Anton', 'Archivo', sans-serif; min-width: 1ch; text-align: right; }
+.ax-bk__team.is-win .ax-bk__score { color: #E0262B; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.ax-bk__team.is-hl .ax-bk__name { color: #E0262B; }
+
+.ax-bk__match--big { padding: 12px 14px 10px; border-color: #14213D; border-width: 2px; }
+.ax-bk__title {
+  margin: 0 0 6px;
+  font: 400 1.25rem 'Anton', 'Archivo', sans-serif;
+  text-transform: uppercase;
+  text-align: center;
+  color: #14213D;
+}
+.ax-bk__match--big .ax-bk__status { text-align: center; }
+.ax-bk__match--big .ax-bk__team { font-size: 0.9rem; padding: 6px 0; }
+.ax-bk__centre .ax-bk__slot:first-child .ax-bk__title { color: #E0262B; }
+.ax-bk__champ {
+  margin: 8px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid #E2D5BE;
+  text-align: center;
+  font: 800 0.66rem 'Archivo', sans-serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #C9862F;
+}
+.ax-bk__empty {
+  margin: 14px 18px 0;
+  text-align: center;
+  font: 500 0.88rem/1.6 'Archivo', sans-serif;
+  color: #5E6378;
+}
