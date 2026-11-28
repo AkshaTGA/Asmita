@@ -22,16 +22,13 @@ async function startServer() {
     );
   }
 
-  // If connected to PostgreSQL, run migrations and idempotent seed
+  // If connected to PostgreSQL, verify schema migrations only — never seed mock/demo data on server start.
   if (!db.isMemoryMode) {
     try {
       console.log('PostgreSQL connected: verifying schema migrations...');
       await runMigrations();
-
-      console.log('Verifying default database records (idempotent seed)...');
-      await runSeeds();
     } catch (err) {
-      console.warn('Initial migration / seed check notice:', err.message);
+      console.warn('Initial migration check notice:', err.message);
     }
   } else {
     // In-memory fallback mode: ensure memory structures are populated
