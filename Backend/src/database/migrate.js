@@ -3,12 +3,10 @@ const path = require('path');
 const db = require('./db');
 
 async function runMigrations() {
-  console.log('🚀 Verifying and Running Asmita Database Migrations...');
   const migrationsDir = path.join(__dirname, 'migrations');
   const files = fs.readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).sort();
 
   if (db.isMemoryMode) {
-    console.log('In-memory mode active: schema is managed by memory adapter.');
     return true;
   }
 
@@ -29,7 +27,6 @@ async function runMigrations() {
     // 3. Apply only new / pending migrations in order
     for (const file of files) {
       if (appliedNames.has(file)) {
-        console.log(`⏩ Migration ${file} already applied, skipping.`);
         continue;
       }
 
@@ -47,7 +44,6 @@ async function runMigrations() {
       console.log(`✅ Applied migration: ${file}`);
     }
 
-    console.log('✅ All database migrations verified and up to date!');
     return true;
   } catch (err) {
     console.error('❌ Migration execution error:', err.message);
