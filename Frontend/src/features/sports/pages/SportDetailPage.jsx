@@ -6,10 +6,6 @@ import { teamsService } from '../../teams/services/teams.service';
 import { matchesService } from '../../matches/services/matches.service';
 import { leaderboardService } from '../../leaderboard/services/leaderboard.service';
 import Bracket from '../../matches/components/Bracket';
-import { SPORTS_FALLBACK, slug } from '../../home/data/homeContent';
-
-// Card copy without the old element wording ("…under the Fire banner").
-const CLEAN_COPY = Object.fromEntries(SPORTS_FALLBACK.map((s) => [slug(s.name), s.description]));
 import {
   Flame,
   Shield,
@@ -27,9 +23,7 @@ import {
 
 export default function SportDetailPage() {
   const { id } = useParams();
-  // Show the page at once from the built-in sport list; live data replaces it.
-  const builtIn = SPORTS_FALLBACK.find((x) => String(x.id) === String(id)) || null;
-  const [sport, setSport] = useState(builtIn);
+  const [sport, setSport] = useState(null);
   const [status, setStatus] = useState('loading'); // loading | ready | slow
   const [attempt, setAttempt] = useState(0);
   const [teams, setTeams] = useState([]);
@@ -37,7 +31,7 @@ export default function SportDetailPage() {
   const [standings, setStandings] = useState([]);
 
   useEffect(() => {
-    setSport(builtIn);
+    setSport(null);
     let alive = true;
     const fetchData = async () => {
       setStatus('loading');
@@ -127,7 +121,7 @@ export default function SportDetailPage() {
             {sport.name}
           </h1>
           <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
-            {CLEAN_COPY[slug(sport.name)] || sport.description}
+            {sport.description}
           </p>
 
           <div className="flex flex-wrap gap-4 pt-2 text-xs text-slate-400">

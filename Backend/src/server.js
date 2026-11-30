@@ -3,8 +3,6 @@ const dotenv = require('dotenv');
 dotenv.config();
 
 const app = require('./app');
-const { runSeeds } = require('./database/seed');
-const { runMigrations } = require('./database/migrate');
 const db = require('./database/db');
 
 const PORT = process.env.PORT || 5000;
@@ -20,18 +18,6 @@ async function startServer() {
         ''
       ].join(String.fromCharCode(10))
     );
-  }
-
-  // If connected to PostgreSQL, verify schema migrations only — never seed mock/demo data on server start.
-  if (!db.isMemoryMode) {
-    try {
-      await runMigrations();
-    } catch (err) {
-      console.warn('Initial migration check notice:', err.message);
-    }
-  } else {
-    // In-memory fallback mode: ensure memory structures are populated
-    await runSeeds();
   }
 
   const server = app.listen(PORT, () => {

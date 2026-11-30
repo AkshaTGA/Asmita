@@ -68,7 +68,11 @@ export const useHomeContent = () => useContext(HomeContentContext);
 /** FAQ answers may use {{sports_count}} and {{sports_list}}; they follow the live sports list. */
 export const fillFaqTokens = (faqs, sports) => {
   const names = sports.map((s) => s.name);
-  const list = names.length > 4 ? `${names.slice(0, 4).join(', ')} and ${names.length - 4} more` : names.join(', ');
+  const list = names.length
+    ? names.length > 4
+      ? `${names.slice(0, 4).join(', ')} and ${names.length - 4} more`
+      : names.join(', ')
+    : 'to be announced';
   return faqs.map((f) => ({
     q: f.q,
     a: f.a.replace(/\{\{sports_count\}\}/g, String(names.length)).replace(/\{\{sports_list\}\}/g, list),

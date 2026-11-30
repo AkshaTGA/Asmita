@@ -117,7 +117,9 @@ export const buildFaqs = (sports) => {
     },
     {
       q: 'Which sports are being played?',
-      a: `${names.length} disciplines are listed for this edition: ${list}. Open any sport on this page to go to its fixtures.`,
+      a: names.length
+        ? `${names.length} disciplines are listed for this edition: ${list}. Open any sport on this page to go to its fixtures.`
+        : 'Sporting disciplines for this edition will be listed here once published.',
     },
     {
       q: 'Where can I find the match timetable?',
