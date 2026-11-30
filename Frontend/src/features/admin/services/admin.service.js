@@ -7,6 +7,9 @@ export const adminService = {
   getUsers() {
     return api.get('/users');
   },
+  createAdmin(data) {
+    return api.post('/users', data);
+  },
   getRoles() {
     return api.get('/users/roles');
   },
@@ -15,6 +18,9 @@ export const adminService = {
   },
   toggleUserActive(userId) {
     return api.put(`/users/${userId}/toggle-active`);
+  },
+  deleteUser(userId) {
+    return api.delete(`/users/${userId}`);
   },
   getAuditLogs(limit = 100) {
     return api.get('/audit', { params: { limit } });

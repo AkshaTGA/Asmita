@@ -6,21 +6,18 @@ class AuthRepository {
     const cleanEmail = email.trim().toLowerCase();
 
     if (!db.isMemoryMode) {
-      try {
-        const res = await db.query(
-          `SELECT u.*, COALESCE(r.name, CASE WHEN u.role_id = 1 THEN 'admin' ELSE 'public_visitor' END) as role_name 
-           FROM users u 
-           LEFT JOIN roles r ON u.role_id = r.id 
-           WHERE LOWER(TRIM(u.email)) = $1 LIMIT 1`,
-          [cleanEmail]
-        );
-        if (res.rows[0]) {
-          return {
-            ...res.rows[0],
-            role_name: res.rows[0].role_name || (res.rows[0].role_id === 1 ? 'admin' : 'public_visitor')
-          };
-        }
-      } catch (e) {}
+      const res = await db.query(
+        `SELECT u.*, COALESCE(r.name, CASE WHEN u.role_id = 1 THEN 'admin' ELSE 'public_visitor' END) as role_name 
+         FROM users u 
+         LEFT JOIN roles r ON u.role_id = r.id 
+         WHERE LOWER(TRIM(u.email)) = $1 LIMIT 1`,
+        [cleanEmail]
+      );
+      if (!res.rows[0]) return null;
+      return {
+        ...res.rows[0],
+        role_name: res.rows[0].role_name || (res.rows[0].role_id === 1 ? 'admin' : 'public_visitor')
+      };
     }
 
     const user = db.memoryStorage.users.find(u => u.email && u.email.toLowerCase() === cleanEmail);
@@ -35,22 +32,19 @@ class AuthRepository {
   async findById(id) {
     const targetId = parseInt(id, 10);
     if (!db.isMemoryMode) {
-      try {
-        const res = await db.query(
-          `SELECT u.id, u.email, u.full_name, u.phone, u.role_id, u.is_active, u.created_at, 
-                  COALESCE(r.name, CASE WHEN u.role_id = 1 THEN 'admin' ELSE 'public_visitor' END) as role_name 
-           FROM users u 
-           LEFT JOIN roles r ON u.role_id = r.id 
-           WHERE u.id = $1 LIMIT 1`,
-          [targetId]
-        );
-        if (res.rows[0]) {
-          return {
-            ...res.rows[0],
-            role_name: res.rows[0].role_name || (res.rows[0].role_id === 1 ? 'admin' : 'public_visitor')
-          };
-        }
-      } catch (e) {}
+      const res = await db.query(
+        `SELECT u.id, u.email, u.full_name, u.phone, u.role_id, u.is_active, u.created_at, 
+                COALESCE(r.name, CASE WHEN u.role_id = 1 THEN 'admin' ELSE 'public_visitor' END) as role_name 
+         FROM users u 
+         LEFT JOIN roles r ON u.role_id = r.id 
+         WHERE u.id = $1 LIMIT 1`,
+        [targetId]
+      );
+      if (!res.rows[0]) return null;
+      return {
+        ...res.rows[0],
+        role_name: res.rows[0].role_name || (res.rows[0].role_id === 1 ? 'admin' : 'public_visitor')
+      };
     }
 
     const user = db.memoryStorage.users.find(u => u.id === targetId);

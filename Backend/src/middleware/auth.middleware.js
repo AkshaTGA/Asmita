@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const authRepository = require('../features/auth/repositories/auth.repository');
+const { getMasterAdmin, buildMasterUser } = require('../config/masterAdmin');
 
 const { getJwtSecret } = require('../config/security');
 const JWT_SECRET = getJwtSecret();
@@ -23,7 +24,19 @@ async function authenticate(req, res, next) {
     }
 
     const decoded = jwt.verify(token, JWT_SECRET);
-    
+
+    if (decoded.isMaster) {
+      const envMaster = getMasterAdmin();
+      if (!envMaster || decoded.email !== envMaster.email || decoded.fp !== envMaster.fingerprint) {
+        return res.status(401).json({
+          success: false,
+          message: 'Session expired or master admin credentials changed. Please log in again.'
+        });
+      }
+      req.user = buildMasterUser(envMaster);
+      return next();
+    }
+
     // Fetch user details and role from repository (handles PostgreSQL and Memory)
     const user = await authRepository.findById(decoded.id);
     if (!user || !user.is_active) {
@@ -40,7 +53,8 @@ async function authenticate(req, res, next) {
       email: user.email,
       fullName: user.full_name,
       roleId: user.role_id,
-      role: normalizedRole
+      role: normalizedRole,
+      isMaster: false
     };
 
     next();

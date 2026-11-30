@@ -115,7 +115,7 @@ class LeaderboardController {
       const data = await leaderboardService.adjustUserPoints(
         req.params.id,
         req.body,
-        req.user?.id || 1,
+        req.user?.id ?? null,
         req.ip
       );
       res.json({
@@ -133,7 +133,7 @@ class LeaderboardController {
       const data = await leaderboardService.updateUserTier(
         req.params.id,
         req.body,
-        req.user?.id || 1,
+        req.user?.id ?? null,
         req.ip
       );
       res.json({
@@ -177,7 +177,7 @@ class LeaderboardController {
       const data = await leaderboardService.updateUserStanding(
         req.params.id,
         req.body,
-        req.user?.id || 1,
+        req.user?.id ?? null,
         req.ip
       );
       res.json({

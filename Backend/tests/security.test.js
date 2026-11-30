@@ -58,3 +58,86 @@ describe('Route surface and authorization', () => {
     assert.ok(!JSON.stringify(res.body).includes('SECRET-DRAFT'));
   });
 });
+
+describe('Master admin (env) and DB admin management', () => {
+  const masterEmail = 'master@asmita.test';
+  const masterPassword = 'MasterEnvPassword123!';
+  const dbAdminEmail = 'co-admin@asmita.test';
+  const dbAdminPassword = 'DbAdminPassword123!';
+
+  test('master admin logs in from env even when users table is empty and creates/manages DB admins', async () => {
+    const prevEmail = process.env.ADMIN_EMAIL;
+    const prevPassword = process.env.ADMIN_PASSWORD;
+    process.env.ADMIN_EMAIL = masterEmail;
+    process.env.ADMIN_PASSWORD = masterPassword;
+
+    try {
+      const badLogin = await request(app)
+        .post('/api/v1/auth/login')
+        .send({ email: masterEmail, password: 'wrong-password' });
+      assert.strictEqual(badLogin.status, 401);
+
+      const masterLogin = await request(app)
+        .post('/api/v1/auth/login')
+        .send({ email: masterEmail, password: masterPassword });
+      assert.strictEqual(masterLogin.status, 200);
+      assert.strictEqual(masterLogin.body.data.user.email, masterEmail);
+      assert.strictEqual(masterLogin.body.data.user.isMaster, true);
+      const masterToken = masterLogin.body.data.token;
+
+      const meRes = await request(app)
+        .get('/api/v1/auth/me')
+        .set('Authorization', `Bearer ${masterToken}`);
+      assert.strictEqual(meRes.status, 200);
+      assert.strictEqual(meRes.body.data.email, masterEmail);
+      assert.strictEqual(meRes.body.data.isMaster, true);
+
+      // Cannot create a DB admin using the env master email
+      const reservedRes = await request(app)
+        .post('/api/v1/users')
+        .set('Authorization', `Bearer ${masterToken}`)
+        .send({ fullName: 'Duplicate', email: masterEmail, password: dbAdminPassword });
+      assert.strictEqual(reservedRes.status, 409);
+
+      // Create a DB admin
+      const createRes = await request(app)
+        .post('/api/v1/users')
+        .set('Authorization', `Bearer ${masterToken}`)
+        .send({ fullName: 'Co Admin', email: dbAdminEmail, password: dbAdminPassword });
+      assert.strictEqual(createRes.status, 201);
+      assert.strictEqual(createRes.body.data.email, dbAdminEmail);
+      const createdId = createRes.body.data.id;
+
+      // New DB admin can log in and hit /auth/me
+      const dbLogin = await request(app)
+        .post('/api/v1/auth/login')
+        .send({ email: dbAdminEmail, password: dbAdminPassword });
+      assert.strictEqual(dbLogin.status, 200);
+      assert.strictEqual(dbLogin.body.data.user.email, dbAdminEmail);
+      assert.strictEqual(dbLogin.body.data.user.isMaster, false);
+
+      const dbMe = await request(app)
+        .get('/api/v1/auth/me')
+        .set('Authorization', `Bearer ${dbLogin.body.data.token}`);
+      assert.strictEqual(dbMe.status, 200);
+      assert.strictEqual(dbMe.body.data.email, dbAdminEmail);
+
+      // Master admin can delete the DB admin
+      const delRes = await request(app)
+        .delete(`/api/v1/users/${createdId}`)
+        .set('Authorization', `Bearer ${masterToken}`);
+      assert.strictEqual(delRes.status, 200);
+
+      // Deleted DB admin can no longer log in
+      const deletedLogin = await request(app)
+        .post('/api/v1/auth/login')
+        .send({ email: dbAdminEmail, password: dbAdminPassword });
+      assert.strictEqual(deletedLogin.status, 401);
+    } finally {
+      if (prevEmail === undefined) delete process.env.ADMIN_EMAIL;
+      else process.env.ADMIN_EMAIL = prevEmail;
+      if (prevPassword === undefined) delete process.env.ADMIN_PASSWORD;
+      else process.env.ADMIN_PASSWORD = prevPassword;
+    }
+  });
+});

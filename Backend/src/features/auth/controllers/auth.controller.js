@@ -62,6 +62,22 @@ class AuthController {
 
   async getCurrentUser(req, res, next) {
     try {
+      if (req.user.isMaster) {
+        return res.json({
+          success: true,
+          data: {
+            id: null,
+            email: req.user.email,
+            fullName: req.user.fullName,
+            phone: null,
+            roleId: 1,
+            role: 'admin',
+            role_name: 'admin',
+            isMaster: true
+          }
+        });
+      }
+
       const user = await authService.getCurrentUser(req.user.id);
       res.json({
         success: true,
@@ -72,7 +88,8 @@ class AuthController {
           phone: user.phone,
           roleId: user.role_id,
           role: 'admin',
-          role_name: 'admin'
+          role_name: 'admin',
+          isMaster: false
         }
       });
     } catch (err) {

@@ -32,7 +32,7 @@ class EventsController {
     try {
       const event = await eventsService.createEvent(
         req.body,
-        req.user?.id || 1,
+        req.user?.id ?? null,
         req.ip
       );
       res.status(201).json({
@@ -50,7 +50,7 @@ class EventsController {
       const event = await eventsService.updateEvent(
         req.params.id,
         req.body,
-        req.user?.id || 1,
+        req.user?.id ?? null,
         req.ip
       );
       res.json({
@@ -67,7 +67,7 @@ class EventsController {
     try {
       const event = await eventsService.deleteEvent(
         req.params.id,
-        req.user?.id || 1,
+        req.user?.id ?? null,
         req.ip
       );
       res.json({
@@ -104,7 +104,7 @@ class EventsController {
       };
       const schedule = await eventsService.createSchedule(
         payload,
-        req.user?.id || 1,
+        req.user?.id ?? null,
         req.ip
       );
       res.status(201).json({
@@ -122,7 +122,7 @@ class EventsController {
       const schedule = await eventsService.updateSchedule(
         req.params.id,
         req.body,
-        req.user?.id || 1,
+        req.user?.id ?? null,
         req.ip
       );
       res.json({
@@ -139,7 +139,7 @@ class EventsController {
     try {
       const schedule = await eventsService.deleteSchedule(
         req.params.id,
-        req.user?.id || 1,
+        req.user?.id ?? null,
         req.ip
       );
       res.json({

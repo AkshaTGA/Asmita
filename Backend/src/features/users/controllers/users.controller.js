@@ -14,6 +14,23 @@ class UsersController {
     }
   }
 
+  async createAdmin(req, res, next) {
+    try {
+      const user = await usersService.createAdmin(
+        req.body,
+        req.user?.id ?? null,
+        req.ip
+      );
+      res.status(201).json({
+        success: true,
+        message: 'Admin account created successfully',
+        data: user
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
   async getRoles(req, res, next) {
     try {
       const roles = await usersService.getRoles();
@@ -49,13 +66,30 @@ class UsersController {
     try {
       const user = await usersService.toggleUserActive(
         req.params.id,
-        req.user.id,
+        req.user?.id ?? null,
         req.ip
       );
       res.json({
         success: true,
         message: `User account ${user.is_active ? 'activated' : 'deactivated'}`,
         data: user
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async deleteUser(req, res, next) {
+    try {
+      const deleted = await usersService.deleteUser(
+        req.params.id,
+        req.user?.id ?? null,
+        req.ip
+      );
+      res.json({
+        success: true,
+        message: 'Admin account deleted successfully',
+        data: deleted
       });
     } catch (err) {
       next(err);
