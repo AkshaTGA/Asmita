@@ -11,7 +11,7 @@ export default function FAQSection({ faqs }) {
       <div className="ax-wrap ax-faq__inner">
         <aside className="ax-faq__side">
           <p className="ax-kicker" data-reveal>
-            <span>07</span> FAQs
+            <span>06</span> FAQs
           </p>
           <h2 id="ax-faq-title" className="ax-display ax-faq__title" data-reveal style={{ '--d': '0.08s' }}>
             Questions,
