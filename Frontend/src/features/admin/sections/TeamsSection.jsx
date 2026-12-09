@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Users } from 'lucide-react';
+import { Trash2, Users } from 'lucide-react';
 import ResourceManager from '../components/ResourceManager';
-import { Badge, Button, ConfirmDialog, EmptyState, Field, Modal, Spinner, inputClass, useToast } from '../components/ui';
+import { Badge, Button, Checkbox, ConfirmDialog, EmptyState, Field, Modal, Spinner, inputClass, useToast } from '../components/ui';
 import { sportsService } from '../../sports/services/sports.service';
 import { teamsService } from '../../teams/services/teams.service';
 import { errorText, unwrap } from '../lib/api';
 import useList from '../lib/useList';
+import useSelection from '../lib/useSelection';
 
 const STATUSES = ['CONFIRMED', 'PENDING', 'REJECTED'].map((s) => ({ value: s, label: s }));
 const statusTone = { CONFIRMED: 'good', PENDING: 'warn', REJECTED: 'bad' };
@@ -15,7 +16,9 @@ function PlayersModal({ team, onClose }) {
   const [players, setPlayers] = useState(null);
   const [form, setForm] = useState({ full_name: '', jersey_number: '', role: 'player' });
   const [removing, setRemoving] = useState(null);
+  const [bulkRemoving, setBulkRemoving] = useState(false);
   const [busy, setBusy] = useState(false);
+  const selection = useSelection(players || []);
 
   const load = useCallback(async () => {
     try {
@@ -60,6 +63,27 @@ function PlayersModal({ team, onClose }) {
     }
   };
 
+  const confirmBulkRemove = async () => {
+    const ids = [...selection.selectedIds];
+    if (!ids.length) return;
+    setBusy(true);
+    try {
+      await Promise.all(ids.map((id) => teamsService.deleteParticipant(team.id, id)));
+      notify('success', `${ids.length} player${ids.length === 1 ? '' : 's'} removed`);
+      selection.clear();
+    } catch (err) {
+      notify('error', errorText(err));
+    } finally {
+      await load();
+      setBulkRemoving(false);
+      setBusy(false);
+    }
+  };
+
+  const playerIds = (players || []).map((p) => p.id);
+  const allPlayersSelected = playerIds.length > 0 && selection.count === playerIds.length;
+  const somePlayersSelected = selection.count > 0 && selection.count < playerIds.length;
+
   return (
     <Modal title={`Players: ${team.name}`} onClose={onClose}>
       <div className="space-y-4">
@@ -68,17 +92,50 @@ function PlayersModal({ team, onClose }) {
         ) : players.length === 0 ? (
           <EmptyState title="No players added" />
         ) : (
-          <ul className="divide-y divide-[var(--line)]">
-            {players.map((p) => (
-              <li key={p.id} className="flex items-center justify-between py-2 text-sm text-[var(--text)]">
-                <span>
-                  {p.jersey_number != null && <span className="mr-2 text-[var(--muted)]">#{p.jersey_number}</span>}
-                  {p.full_name} <span className="text-xs text-[var(--muted)]">({p.role})</span>
-                </span>
-                <Button size="sm" variant="ghost" className="!text-red-500" onClick={() => setRemoving(p)}>Remove</Button>
-              </li>
-            ))}
-          </ul>
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] pb-2 text-xs">
+              <label className="flex cursor-pointer items-center gap-2 font-semibold text-[var(--muted)]">
+                <Checkbox
+                  checked={allPlayersSelected}
+                  indeterminate={somePlayersSelected}
+                  disabled={busy}
+                  aria-label="Select all players"
+                  onChange={(checked) => selection.toggleMany(playerIds, checked)}
+                />
+                Select all ({players.length})
+              </label>
+              {selection.count > 0 && (
+                <div className="flex items-center gap-2">
+                  <Button size="sm" variant="secondary" disabled={busy} onClick={selection.clear}>Clear</Button>
+                  <Button size="sm" variant="danger" loading={busy} onClick={() => setBulkRemoving(true)}>
+                    <Trash2 className="h-3.5 w-3.5" /> Remove ({selection.count})
+                  </Button>
+                </div>
+              )}
+            </div>
+            <ul className="divide-y divide-[var(--line)]">
+              {players.map((p) => {
+                const isSelected = selection.selected.has(p.id);
+                return (
+                  <li key={p.id} className="flex items-center justify-between gap-2 py-2 text-sm text-[var(--text)]">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Checkbox
+                        checked={isSelected}
+                        disabled={busy}
+                        aria-label={`Select ${p.full_name}`}
+                        onChange={() => selection.toggle(p.id)}
+                      />
+                      <span className="truncate">
+                        {p.jersey_number != null && <span className="mr-2 text-[var(--muted)]">#{p.jersey_number}</span>}
+                        {p.full_name} <span className="text-xs text-[var(--muted)]">({p.role})</span>
+                      </span>
+                    </div>
+                    <Button size="sm" variant="ghost" className="!text-red-500" onClick={() => setRemoving(p)}>Remove</Button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         )}
         <form
           className="grid grid-cols-6 gap-2"
@@ -114,8 +171,20 @@ function PlayersModal({ team, onClose }) {
           confirmLabel="Remove"
           message={`Remove ${removing.full_name} from ${team.name}?`}
           loading={busy}
+          loadingText="Removing player…"
           onConfirm={confirmRemove}
           onCancel={() => setRemoving(null)}
+        />
+      )}
+      {bulkRemoving && (
+        <ConfirmDialog
+          title={`Remove ${selection.count} player${selection.count === 1 ? '' : 's'}`}
+          confirmLabel={`Remove ${selection.count}`}
+          message={`Remove ${selection.count} selected player${selection.count === 1 ? '' : 's'} from ${team.name}?`}
+          loading={busy}
+          loadingText={`Removing ${selection.count} player${selection.count === 1 ? '' : 's'}…`}
+          onConfirm={confirmBulkRemove}
+          onCancel={() => setBulkRemoving(false)}
         />
       )}
     </Modal>

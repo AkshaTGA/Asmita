@@ -16,9 +16,9 @@ const PANELS = [
 ];
 
 const scrollToSports = (e) => {
+  e.preventDefault();
   const el = document.getElementById('sports');
   if (!el) return;
-  e.preventDefault();
   el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 };
 

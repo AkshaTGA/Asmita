@@ -1,5 +1,5 @@
 import React from 'react';
-import { createBrowserRouter, Navigate } from 'react-router-dom';
+import { createHashRouter, Navigate } from 'react-router-dom';
 
 // Layouts
 import RootLayout from '../components/layout/RootLayout';
@@ -29,7 +29,7 @@ import LoginPage from '../features/auth/pages/LoginPage';
 // Admin Control Panel
 import AdminQuickToolsPage from '../features/admin/pages/AdminQuickToolsPage';
 
-export const router = createBrowserRouter([
+export const router = createHashRouter([
   {
     path: '/',
     element: <RootLayout />,

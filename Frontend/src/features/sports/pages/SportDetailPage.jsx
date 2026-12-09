@@ -6,6 +6,11 @@ import { teamsService } from '../../teams/services/teams.service';
 import { matchesService } from '../../matches/services/matches.service';
 import { leaderboardService } from '../../leaderboard/services/leaderboard.service';
 import Bracket from '../../matches/components/Bracket';
+import AsmitaBanner from '../../home/components/AsmitaBanner'
+import { SPORTS_FALLBACK, slug } from '../../home/data/homeContent';
+
+// Card copy without the old element wording ("…under the Fire banner").
+const CLEAN_COPY = Object.fromEntries(SPORTS_FALLBACK.map((s) => [slug(s.name), s.description]));
 import {
   Flame,
   Shield,
@@ -23,7 +28,9 @@ import {
 
 export default function SportDetailPage() {
   const { id } = useParams();
-  const [sport, setSport] = useState(null);
+  // Show the page at once from the built-in sport list; live data replaces it.
+  const builtIn = SPORTS_FALLBACK.find((x) => String(x.id) === String(id)) || null;
+  const [sport, setSport] = useState(builtIn);
   const [status, setStatus] = useState('loading'); // loading | ready | slow
   const [attempt, setAttempt] = useState(0);
   const [teams, setTeams] = useState([]);
@@ -31,7 +38,7 @@ export default function SportDetailPage() {
   const [standings, setStandings] = useState([]);
 
   useEffect(() => {
-    setSport(null);
+    setSport(builtIn);
     let alive = true;
     const fetchData = async () => {
       setStatus('loading');
@@ -121,7 +128,7 @@ export default function SportDetailPage() {
             {sport.name}
           </h1>
           <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
-            {sport.description}
+            {CLEAN_COPY[slug(sport.name)] || sport.description}
           </p>
 
           <div className="flex flex-wrap gap-4 pt-2 text-xs text-slate-400">
@@ -299,31 +306,6 @@ export default function SportDetailPage() {
 
       </section>
 
-      {/* 4. Rules */}
-      <section className="space-y-4" aria-label="Rules">
-        <div className="flex items-end justify-between gap-3 border-b border-[var(--line)] pb-3">
-          <div>
-            <div className="text-[11px] font-bold text-[var(--ember)] uppercase tracking-widest font-mono">How it's played</div>
-            <h2 className="text-2xl sm:text-3xl text-[var(--text)] uppercase">Rules & format</h2>
-          </div>
-        </div>
-      {true && (
-        <div className="p-6 rounded-3xl bg-slate-950 border border-slate-800 space-y-4">
-          <h3 className="font-bold text-lg text-white">Tournament Rules & Guidelines</h3>
-          <p className="text-xs text-slate-300 leading-relaxed">
-            {sport.rules_summary || 'Standard inter-collegiate sports regulations apply.'}
-          </p>
-          <div className="p-4 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-400 space-y-2">
-            <div className="font-semibold text-white">General Competition Code:</div>
-            <ul className="list-disc pl-5 space-y-1">
-              <li>Captains must report to the scorekeeper table 15 minutes prior to scheduled start.</li>
-              <li>Official timing is governed by the electronic match controllers.</li>
-              <li>Protests or appeals must be submitted to the Result Approver within 30 minutes of match completion.</li>
-            </ul>
-          </div>
-        </div>
-      )}
-      </section>
     </div>
   );
 }

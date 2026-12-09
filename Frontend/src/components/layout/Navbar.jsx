@@ -5,9 +5,9 @@ import { NAV_LINKS } from '../../features/home/data/homeContent';
 
 /** Smooth-scroll to the footer contact block (present on every page). */
 function scrollToContact(e) {
+  e.preventDefault();
   const el = document.getElementById('contact');
   if (!el) return;
-  e.preventDefault();
   el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 

@@ -20,14 +20,23 @@ export default function RootLayout() {
     if (!hash) window.scrollTo(0, 0);
   }, [pathname, hash]);
 
+  const skipToContent = (e) => {
+    e.preventDefault();
+    const main = document.getElementById('ax-main');
+    if (main) {
+      main.focus({ preventScroll: true });
+      main.scrollIntoView({ block: 'start' });
+    }
+  };
+
   return (
     <div className="ax-root">
-      <a href="#ax-main" className="ax-skip">
+      <a href="#ax-main" onClick={skipToContent} className="ax-skip">
         Skip to content
       </a>
       <Navbar />
       <LiveBar />
-      <main id="ax-main" key={pathname} className={isHome ? "ax-main-home" : "ax-page ax-enter"}>
+      <main id="ax-main" tabIndex={-1} key={pathname} className={isHome ? "ax-main-home" : "ax-page ax-enter"}>
         <Outlet />
       </main>
       <SiteFooter />

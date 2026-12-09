@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview"
+    "build": "node build.cjs",
+    "preview": "vite preview",
+    "postbuild": "rsync -av --delete --exclude=\".*\" --chmod=Du=rwx,Dg=rx,Do=rx,Fu=rw,Fg=r,Fo=r --exclude=\"_backup\" --exclude=\"ASMITA-23\" --exclude=\"Asmita-24\" --exclude=\"Asmita\" dist/ /data/asmita/"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.4.2",

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import Tabs from '../components/Tabs';
 import { Badge, Button, Card, ConfirmDialog, EmptyState, Field, Spinner, inputClass, useToast } from '../components/ui';
 import { sportsService } from '../../sports/services/sports.service';
@@ -9,6 +9,7 @@ import { resultsService } from '../../results/services/results.service';
 import { tournamentAdminService as tournament } from '../services/tournament.service';
 import { errorText, unwrap } from '../lib/api';
 import useList from '../lib/useList';
+import useSelection from '../lib/useSelection';
 import StageColumn from './tournament/StageColumn';
 import { MatchEditorModal, ResultModal } from './tournament/MatchModals';
 import { GenerateModal, RoundRobinModal, StageFormModal } from './tournament/StageModals';
@@ -50,6 +51,7 @@ function Bracket() {
 
   const stages = data ? data.stages : [];
   const matches = data ? data.matches : [];
+  const selection = useSelection(matches);
   const byId = useMemo(() => Object.fromEntries(matches.map((m) => [m.id, m])), [matches]);
   const stageById = useMemo(() => Object.fromEntries(stages.map((s) => [s.id, s])), [stages]);
   const unstaged = matches.filter((m) => !m.stage_id);
@@ -73,12 +75,13 @@ function Bracket() {
     setBusy(true);
     try {
       await confirm.run();
-      notify('success', 'Deleted');
-      setConfirm(null);
-      await load();
+      notify('success', confirm.successText || 'Deleted');
+      if (confirm.onSuccess) confirm.onSuccess();
     } catch (err) {
       notify('error', errorText(err));
     } finally {
+      await load();
+      setConfirm(null);
       setBusy(false);
     }
   };
@@ -103,6 +106,38 @@ function Bracket() {
         </p>
       </Card>
 
+      {selection.count > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-sm">
+          <span className="font-semibold text-[var(--text)]">
+            {selection.count} fixture{selection.count === 1 ? '' : 's'} selected
+          </span>
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="secondary" disabled={busy} onClick={selection.clear}>
+              Clear
+            </Button>
+            <Button
+              size="sm"
+              variant="danger"
+              loading={busy}
+              onClick={() => {
+                const ids = [...selection.selectedIds];
+                setConfirm({
+                  title: `Delete ${ids.length} fixture${ids.length === 1 ? '' : 's'}`,
+                  confirmLabel: `Delete ${ids.length}`,
+                  message: `Delete ${ids.length} selected fixture${ids.length === 1 ? '' : 's'}? Teams placed by these matches keep their place; their results and standings effects are removed.`,
+                  loadingText: `Deleting ${ids.length} fixture${ids.length === 1 ? '' : 's'}…`,
+                  successText: `${ids.length} fixture${ids.length === 1 ? '' : 's'} deleted`,
+                  run: () => Promise.all(ids.map((id) => tournament.deleteMatch(id))),
+                  onSuccess: selection.clear
+                });
+              }}
+            >
+              <Trash2 className="h-3.5 w-3.5" /> Delete selected ({selection.count})
+            </Button>
+          </div>
+        </div>
+      )}
+
       {!data ? (
         <Spinner />
       ) : stages.length === 0 && unstaged.length === 0 ? (
@@ -116,6 +151,9 @@ function Bracket() {
               matches={matches.filter((m) => m.stage_id === s.id).sort((a, b) => (a.stage_slot || 0) - (b.stage_slot || 0) || a.id - b.id)}
               byId={byId}
               stageById={stageById}
+              selectedIds={selection.selected}
+              onToggleSelect={selection.toggle}
+              onToggleStageMatches={selection.toggleMany}
               canMoveUp={i > 0}
               canMoveDown={i < stages.length - 1}
               onMove={moveStage}
@@ -135,6 +173,9 @@ function Bracket() {
               matches={unstaged}
               byId={byId}
               stageById={stageById}
+              selectedIds={selection.selected}
+              onToggleSelect={selection.toggle}
+              onToggleStageMatches={selection.toggleMany}
               onAddMatch={() => setModal({ type: 'match', stageId: null })}
               onEditMatch={(m) => setModal({ type: 'match', match: m })}
               onResult={(m) => setModal({ type: 'result', match: m })}
@@ -149,7 +190,7 @@ function Bracket() {
       {modal && modal.type === 'robin' && <RoundRobinModal stage={modal.stage} teams={teams} venues={venues} onClose={close} onSaved={load} />}
       {modal && modal.type === 'match' && <MatchEditorModal match={modal.match} defaultStageId={modal.stageId} {...shared} />}
       {modal && modal.type === 'result' && <ResultModal match={modal.match} onClose={close} onSaved={load} />}
-      {confirm && <ConfirmDialog title={confirm.title} message={confirm.message} loading={busy} onConfirm={runConfirm} onCancel={() => setConfirm(null)} />}
+      {confirm && <ConfirmDialog title={confirm.title} confirmLabel={confirm.confirmLabel} message={confirm.message} loading={busy} loadingText={confirm.loadingText} onConfirm={runConfirm} onCancel={() => setConfirm(null)} />}
     </div>
   );
 }

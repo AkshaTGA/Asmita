@@ -1,9 +1,11 @@
 import React from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Flame, Shield, Waves, Wind, Sparkles, Info } from "lucide-react";
 import { contentService } from "../../services/content.service";
 
 export default function Footer() {
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
   const [counts, setCounts] = React.useState({
     coordinators: 0,
     speakers: 0,
@@ -41,13 +43,18 @@ export default function Footer() {
   }, []);
 
   const handleHashNav = (e, id) => {
-    if (window.location.pathname === "/") {
-      e.preventDefault();
+    e.preventDefault();
+    const scrollToTarget = () => {
       const el = document.getElementById(id);
       if (el) {
         el.scrollIntoView({ behavior: "smooth", block: "start" });
-        window.history.pushState(null, "", "#" + id);
       }
+    };
+    if (pathname === "/") {
+      scrollToTarget();
+    } else {
+      navigate("/");
+      requestAnimationFrame(() => setTimeout(scrollToTarget, 50));
     }
   };
   const elements = [
@@ -165,7 +172,7 @@ export default function Footer() {
 
               <li>
                 <a
-                  href="/#coordinators"
+                  href="#/"
                   onClick={(e) => handleHashNav(e, "coordinators")}
                 >
                   Official Coordinators ({counts.coordinators})
@@ -173,7 +180,7 @@ export default function Footer() {
               </li>
               <li>
                 <a
-                  href="/#speakers"
+                  href="#/"
                   onClick={(e) => handleHashNav(e, "speakers")}
                 >
                   Speakers &amp; Guests ({counts.speakers})
@@ -181,7 +188,7 @@ export default function Footer() {
               </li>
               <li>
                 <a
-                  href="/#sponsors"
+                  href="#/"
                   onClick={(e) => handleHashNav(e, "sponsors")}
                 >
                   Sponsors &amp; Partners ({counts.sponsors})

@@ -137,21 +137,47 @@ export function Modal({ title, onClose, children, footer }) {
   );
 }
 
-export function ConfirmDialog({ title, message, confirmLabel = 'Delete', onConfirm, onCancel, loading }) {
+export function Checkbox({ checked, indeterminate = false, onChange, disabled, 'aria-label': ariaLabel }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    if (ref.current) ref.current.indeterminate = indeterminate;
+  }, [indeterminate]);
+  return (
+    <input
+      ref={ref}
+      type="checkbox"
+      checked={checked}
+      disabled={disabled}
+      onChange={(e) => onChange(e.target.checked)}
+      aria-label={ariaLabel}
+      className="h-4 w-4 cursor-pointer rounded accent-[var(--ember)] disabled:cursor-not-allowed disabled:opacity-50"
+    />
+  );
+}
+
+export function ConfirmDialog({ title, message, confirmLabel = 'Delete', onConfirm, onCancel, loading, loadingText }) {
   return (
     <Modal
       title={title}
-      onClose={onCancel}
+      onClose={() => { if (!loading) onCancel(); }}
       footer={
         <>
-          <Button variant="secondary" onClick={onCancel}>Cancel</Button>
+          <Button variant="secondary" disabled={loading} onClick={onCancel}>Cancel</Button>
           <Button variant="danger" loading={loading} onClick={onConfirm}>{confirmLabel}</Button>
         </>
       }
     >
       <div className="flex gap-3">
         <AlertTriangle className="w-5 h-5 shrink-0 text-red-500" aria-hidden="true" />
-        <p className="text-sm text-[var(--text)]">{message}</p>
+        <div className="space-y-2">
+          <p className="text-sm text-[var(--text)]">{message}</p>
+          {loading && (
+            <div role="status" className="flex items-center gap-2 text-xs font-semibold text-[var(--muted)]">
+              <Loader2 className="h-4 w-4 animate-spin text-[var(--ember)]" aria-hidden="true" />
+              <span>{loadingText || 'Processing…'}</span>
+            </div>
+          )}
+        </div>
       </div>
     </Modal>
   );

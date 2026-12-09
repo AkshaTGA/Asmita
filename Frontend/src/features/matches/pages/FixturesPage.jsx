@@ -5,7 +5,7 @@ import { matchesService } from "../services/matches.service";
 import { sportsService } from "../../sports/services/sports.service";
 import { venuesService } from "../../venues/services/venues.service";
 import { Tile } from "../../home/components/SportsSection";
-import { TILE_COLORS } from "../../home/data/homeContent";
+import { SPORTS_FALLBACK, TILE_COLORS, slug } from "../../home/data/homeContent";
 import {
   Calendar,
   Search,
@@ -55,15 +55,17 @@ export default function FixturesPage() {
     fetchData();
   }, []);
 
+  // Sports for the games grid: API list, or the seed list offline.
   const gamesRef = useRef(null);
   const slideGames = (dir) => {
     const el = gamesRef.current;
     if (el) el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: "smooth" });
   };
-  const gameSports = sports.map((x) => ({
+  const COPY = Object.fromEntries(SPORTS_FALLBACK.map((x) => [slug(x.name), x.description]));
+  const gameSports = (sports.length ? sports : SPORTS_FALLBACK).map((x) => ({
     id: x.id,
     name: x.name,
-    description: x.description || "",
+    description: COPY[slug(x.name)] || x.description || "",
   }));
 
   const filteredMatches = matches.filter((m) => {

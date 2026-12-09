@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { sportsService } from '../../sports/services/sports.service';
 import { contentService } from '../../../services/content.service';
-import { SPORT_ART, buildFaqs, slug } from '../data/homeContent';
+import { SPORTS_FALLBACK, PAST_SPONSORS, SPORT_ART, buildFaqs, slug } from '../data/homeContent';
 import { useParallax, useReveal } from '../hooks/useScrollFx';
 import { HomeContentProvider, useHomeContent, fillFaqTokens } from '../hooks/useHomeContent';
 import HeroSection from '../components/HeroSection';
@@ -21,10 +21,12 @@ const extract = (res) => {
   return [];
 };
 
+/** Seed descriptions mention an "element" banner; the homepage uses the clean card copy. */
+const FALLBACK_COPY = Object.fromEntries(SPORTS_FALLBACK.map((s) => [slug(s.name), s.description]));
 const cleanSport = (s) => ({
   id: s.id,
   name: s.name,
-  description: s.description || '',
+  description: FALLBACK_COPY[slug(s.name)] || s.description || '',
 });
 
 /**
@@ -43,8 +45,8 @@ export default function HomePage() {
 
 function HomePageContent() {
   const { faqs: editableFaqs } = useHomeContent();
-  const [sports, setSports] = useState([]);
-  const [sponsors, setSponsors] = useState([]);
+  const [sports, setSports] = useState(SPORTS_FALLBACK);
+  const [sponsors, setSponsors] = useState(PAST_SPONSORS);
   const rootRef = useRef(null);
 
   useEffect(() => {
@@ -53,11 +55,11 @@ function HomePageContent() {
       if (!alive) return;
       if (sRes.status === 'fulfilled') {
         const list = extract(sRes.value).filter((s) => s && s.name && s.is_active !== false);
-        setSports(list.map(cleanSport));
+        if (list.length) setSports(list.map(cleanSport));
       }
       if (spRes.status === 'fulfilled') {
         const list = extract(spRes.value).filter((s) => s && s.name && s.is_active !== false && s.is_published !== false);
-        setSponsors(list.sort((a, b) => (a.display_order ?? 99) - (b.display_order ?? 99)));
+        if (list.length) setSponsors(list.sort((a, b) => (a.display_order ?? 99) - (b.display_order ?? 99)));
       }
     });
     return () => {
