@@ -80,7 +80,7 @@ function HomePageContent() {
       <SportsSection sports={sports} />
       <GallerySection />
       <DatesTimeline />
-      <SponsorsSection sponsors={sponsors} />
+      {/* <SponsorsSection sponsors={sponsors} /> */}
       <FAQSection faqs={faqs} />
       <AsmitaBanner />
     </div>
