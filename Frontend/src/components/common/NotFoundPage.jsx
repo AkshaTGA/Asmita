@@ -6,7 +6,7 @@ export default function NotFoundPage() {
   return (
     <div className="min-h-[60vh] flex flex-col items-center justify-center text-center px-4 space-y-6">
       <div className="w-16 h-16 rounded-3xl bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center">
-        {/* <Compass className="w-8 h-8 animate-spin" /> */}
+        <Compass className="w-8 h-8 animate-spin" />
       </div>
 
       <div className="space-y-2">
