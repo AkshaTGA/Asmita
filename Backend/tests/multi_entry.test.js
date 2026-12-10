@@ -50,6 +50,23 @@ describe('Multi-entry race/heat helpers', () => {
     assert.strictEqual(resolved[0].team_id, 10);
     assert.strictEqual(resolved[1].name, 'Vikash');
     assert.strictEqual(resolved[1].team_id, 11);
+
+    const fakeDb = {
+      async query(sql) {
+        if (sql.includes('FROM participants')) {
+          return {
+            rows: [
+              { id: 101, team_id: 10, full_name: 'Sohaib', team_name: 'UCER', college_name: 'UCER' }
+            ]
+          };
+        }
+        return { rows: [] };
+      }
+    };
+    const resolvedPg = await resolveEntries(fakeDb, [{ participant_id: 101 }]);
+    assert.strictEqual(resolvedPg[0].team_id, 10);
+    assert.strictEqual(resolvedPg[0].name, 'Sohaib');
+    assert.strictEqual(resolvedPg[0].college, 'UCER');
   });
 
   test('mergeEntryUpdates patches existing entries by participant_id or name', () => {

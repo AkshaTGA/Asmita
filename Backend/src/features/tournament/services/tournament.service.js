@@ -250,7 +250,7 @@ class TournamentService {
    * body: { team_a_id, team_b_id, team_a_source, team_b_source, stage_id, stage_slot } (only present keys change)
    */
   async setMatchSlots(matchId, body, userId, ip) {
-    return tx(async (client) => {
+    const id = await tx(async (client) => {
       const m = (await q(client, 'SELECT * FROM matches WHERE id = $1 FOR UPDATE', [matchId])).rows[0];
       if (!m) throw { statusCode: 404, message: 'Match not found' };
       if (m.status === 'COMPLETED' || m.status === 'LIVE') {
@@ -300,8 +300,9 @@ class TournamentService {
       if (m.stage_id !== next.stage_id) await syncRoundNames(client, m.stage_id);
       await syncRoundNames(client, next.stage_id);
       await auditService.recordLog({ userId, action: 'SET_MATCH_SLOTS', entity: 'MATCH', entityId: m.id, details: body, ipAddress: ip });
-      return matchesRepository.getById(m.id);
+      return m.id;
     });
+    return matchesRepository.getById(id);
   }
 
   async setMatchEntries(matchId, body, userId, ip) {
@@ -309,7 +310,7 @@ class TournamentService {
     if (!Array.isArray(rawEntries)) {
       throw { statusCode: 400, message: 'entries array is required' };
     }
-    return tx(async (client) => {
+    const id = await tx(async (client) => {
       const m = (await q(client, 'SELECT * FROM matches WHERE id = $1 FOR UPDATE', [matchId])).rows[0];
       if (!m) throw { statusCode: 404, message: 'Match not found' };
       if (m.status === 'COMPLETED' || m.status === 'LIVE') {
@@ -328,8 +329,9 @@ class TournamentService {
         [JSON.stringify(nextDetails), m.id]
       );
       await auditService.recordLog({ userId, action: 'SET_MATCH_ENTRIES', entity: 'MATCH', entityId: m.id, details: { count: resolved.length }, ipAddress: ip });
-      return matchesRepository.getById(m.id);
+      return m.id;
     });
+    return matchesRepository.getById(id);
   }
 
   // ---------- Results ----------

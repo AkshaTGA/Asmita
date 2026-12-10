@@ -183,13 +183,18 @@ async function resolveEntries(dbOrClient, rawEntries, memoryStorage = null) {
   } else if (dbOrClient) {
     if (pids.length) {
       const pRes = await dbOrClient.query(
-        `SELECT p.id, p.team_id, p.full_name, t.college_name
+        `SELECT p.id, p.team_id, p.full_name, t.name AS team_name, t.college_name
          FROM participants p
          LEFT JOIN teams t ON t.id = p.team_id
          WHERE p.id = ANY($1::int[])`,
         [pids]
       );
-      for (const row of pRes.rows) participantMap.set(row.id, row);
+      for (const row of pRes.rows) {
+        participantMap.set(row.id, row);
+        if (row.team_id && !teamMap.has(row.team_id)) {
+          teamMap.set(row.team_id, { id: row.team_id, name: row.team_name, college_name: row.college_name });
+        }
+      }
     }
     if (tids.length) {
       const tRes = await dbOrClient.query(
