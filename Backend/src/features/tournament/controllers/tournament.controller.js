@@ -22,6 +22,7 @@ module.exports = {
   generateRoundRobin: handle((req) => tournamentService.generateRoundRobin(parseInt(req.params.id, 10), req.body, ...who(req)), 201),
   overview: handle((req) => tournamentService.overview(req.query.sportId)),
   setMatchSlots: handle((req) => tournamentService.setMatchSlots(parseInt(req.params.id, 10), req.body, ...who(req))),
+  setMatchEntries: handle((req) => tournamentService.setMatchEntries(parseInt(req.params.id, 10), req.body, ...who(req))),
   completeMatch: handle((req) => tournamentService.completeMatch(parseInt(req.params.id, 10), req.body, ...who(req))),
   reopenMatch: handle((req) => tournamentService.reopenMatch(parseInt(req.params.id, 10), req.body, ...who(req))),
   deleteMatch: handle((req) => tournamentService.deleteMatch(parseInt(req.params.id, 10), ...who(req))),

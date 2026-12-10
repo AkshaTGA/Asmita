@@ -69,6 +69,24 @@ class MatchesController {
     }
   }
 
+  async setMatchEntries(req, res, next) {
+    try {
+      const match = await matchesService.setMatchEntries(
+        req.params.id,
+        req.body,
+        req.user ? req.user.id : null,
+        req.ip
+      );
+      res.json({
+        success: true,
+        message: 'Match entries updated successfully',
+        data: match
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
   async deleteMatch(req, res, next) {
     try {
       const match = await matchesService.deleteMatch(

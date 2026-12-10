@@ -4,6 +4,13 @@ const standings = require('./standings.service');
 const advancement = require('./advancement.service');
 const matchesRepository = require('../../matches/repositories/matches.repository');
 const auditService = require('../../audit/services/audit.service');
+const {
+  resolveEntries,
+  mergeEntryUpdates,
+  summarizeEntries,
+  computeAwards,
+  applyAwardsDelta
+} = require('../../matches/utils/multiEntry');
 
 // Every tournament write takes this lock first (admin-only, low volume): a result entry, a fixture edit
 // and a stage rename can then never lock the same matches in opposite order and deadlock.
@@ -289,11 +296,91 @@ class TournamentService {
     });
   }
 
+  async setMatchEntries(matchId, body, userId, ip) {
+    const rawEntries = body && (body.entries !== undefined ? body.entries : body.participants);
+    if (!Array.isArray(rawEntries)) {
+      throw { statusCode: 400, message: 'entries array is required' };
+    }
+    return tx(async (client) => {
+      const m = (await q(client, 'SELECT * FROM matches WHERE id = $1 FOR UPDATE', [matchId])).rows[0];
+      if (!m) throw { statusCode: 404, message: 'Match not found' };
+      if (m.status === 'COMPLETED' || m.status === 'LIVE') {
+        throw { statusCode: 409, message: 'Reopen the match before changing its entries' };
+      }
+      const resolved = await resolveEntries(client, rawEntries);
+      const nextDetails = {
+        ...(m.score_details || {}),
+        event_type: 'multi',
+        entries: resolved
+      };
+      if (body.event_label !== undefined) nextDetails.event_label = String(body.event_label || '').trim();
+      await q(
+        client,
+        'UPDATE matches SET score_details = $1, updated_at = NOW() WHERE id = $2',
+        [JSON.stringify(nextDetails), m.id]
+      );
+      await auditService.recordLog({ userId, action: 'SET_MATCH_ENTRIES', entity: 'MATCH', entityId: m.id, details: { count: resolved.length }, ipAddress: ip });
+      return matchesRepository.getById(m.id);
+    });
+  }
+
   // ---------- Results ----------
   async completeMatch(matchId, body, userId, ip) {
     const result = await tx(async (client) => {
       const m = (await q(client, 'SELECT m.*, st.format AS stage_format FROM matches m LEFT JOIN tournament_stages st ON st.id = m.stage_id WHERE m.id = $1 FOR UPDATE OF m', [matchId])).rows[0];
       if (!m) throw { statusCode: 404, message: 'Match not found' };
+
+      const incomingEntries = body.entries !== undefined ? body.entries : body.score_details?.entries;
+      const existingEntries = Array.isArray(m.score_details?.entries) ? m.score_details.entries : [];
+      const isMultiEntry = (!m.team_a_id || !m.team_b_id) && (
+        (Array.isArray(incomingEntries) && incomingEntries.length >= 2) ||
+        existingEntries.length >= 2
+      );
+
+      if (isMultiEntry) {
+        const merged = incomingEntries !== undefined
+          ? mergeEntryUpdates(existingEntries, incomingEntries)
+          : existingEntries;
+        const resolved = await resolveEntries(client, merged);
+        if (resolved.length < 2) {
+          throw { statusCode: 400, message: 'At least 2 entries are required to complete a multi-entry match' };
+        }
+
+        if (m.score_details?.applied_awards) {
+          await applyAwardsDelta(client, m.score_details.applied_awards, -1, standings);
+        }
+        const awards = computeAwards(resolved, { awardMedalsByRank: body.award_medals !== false });
+        await applyAwardsDelta(client, awards, 1, standings);
+
+        const summary = summarizeEntries(resolved);
+        const scoreA = String(body.score_a ?? body.current_score_a ?? summary.scoreA).trim().slice(0, 50);
+        const scoreB = String(body.score_b ?? body.current_score_b ?? summary.scoreB).trim().slice(0, 50);
+        const details = {
+          ...(m.score_details || {}),
+          ...(body.score_details || {}),
+          event_type: 'multi',
+          entries: resolved,
+          applied_awards: awards
+        };
+
+        await q(
+          client,
+          `UPDATE matches SET status='COMPLETED', current_score_a=$1, current_score_b=$2, winner_team_id=NULL, score_details=$3,
+                  last_score_update=NOW(), updated_at=NOW() WHERE id=$4`,
+          [scoreA, scoreB, JSON.stringify(details), m.id]
+        );
+        await q(
+          client,
+          `INSERT INTO results (match_id, final_score_a, final_score_b, winner_team_id, is_draw, submitted_by, approved_by, approval_status, remarks, submitted_at, reviewed_at)
+           VALUES ($1,$2,$3,NULL,FALSE,$4,$4,'APPROVED',$5,NOW(),NOW())
+           ON CONFLICT (match_id) DO UPDATE SET final_score_a=EXCLUDED.final_score_a, final_score_b=EXCLUDED.final_score_b,
+             winner_team_id=NULL, is_draw=FALSE, approved_by=EXCLUDED.approved_by,
+             approval_status='APPROVED', remarks=EXCLUDED.remarks, reviewed_at=NOW()`,
+          [m.id, scoreA, scoreB, userId || null, body.remarks || null]
+        );
+        return m.id;
+      }
+
       if (!m.team_a_id || !m.team_b_id) throw { statusCode: 400, message: 'Both teams must be decided (not TBD) before a result can be recorded' };
 
       const scoreA = String(body.score_a ?? body.current_score_a ?? '').trim();
@@ -345,7 +432,14 @@ class TournamentService {
       const m = (await q(client, 'SELECT m.*, st.format AS stage_format FROM matches m LEFT JOIN tournament_stages st ON st.id = m.stage_id WHERE m.id = $1 FOR UPDATE OF m', [matchId])).rows[0];
       if (!m) throw { statusCode: 404, message: 'Match not found' };
       if (m.status !== 'COMPLETED') throw { statusCode: 400, message: 'Only completed matches can be reopened' };
-      await q(client, `UPDATE matches SET status=$1, winner_team_id=NULL, updated_at=NOW() WHERE id=$2`, [status, m.id]);
+      if (m.score_details?.applied_awards) {
+        await applyAwardsDelta(client, m.score_details.applied_awards, -1, standings);
+        const nextDetails = { ...m.score_details };
+        delete nextDetails.applied_awards;
+        await q(client, `UPDATE matches SET status=$1, winner_team_id=NULL, score_details=$2, updated_at=NOW() WHERE id=$3`, [status, JSON.stringify(nextDetails), m.id]);
+      } else {
+        await q(client, `UPDATE matches SET status=$1, winner_team_id=NULL, updated_at=NOW() WHERE id=$2`, [status, m.id]);
+      }
       await q(client, 'DELETE FROM results WHERE match_id = $1', [m.id]);
       await standings.recomputeTeams(client, [m.team_a_id, m.team_b_id]);
       await advancement.propagateFromMatch(client, m.id);
@@ -372,6 +466,9 @@ class TournamentService {
     const deleted = await tx(async (client) => {
       const m = (await q(client, 'SELECT m.*, st.format AS stage_format FROM matches m LEFT JOIN tournament_stages st ON st.id = m.stage_id WHERE m.id = $1 FOR UPDATE OF m', [matchId])).rows[0];
       if (!m) throw { statusCode: 404, message: 'Match not found' };
+      if (m.score_details?.applied_awards) {
+        await applyAwardsDelta(client, m.score_details.applied_awards, -1, standings);
+      }
       // slots fed by this match keep any team already placed, but lose the dead rule
       await q(client, `UPDATE matches SET team_a_source = NULL WHERE team_a_source->>'type' IN ('winner','loser') AND (team_a_source->>'match_id')::int = $1`, [m.id]);
       await q(client, `UPDATE matches SET team_b_source = NULL WHERE team_b_source->>'type' IN ('winner','loser') AND (team_b_source->>'match_id')::int = $1`, [m.id]);

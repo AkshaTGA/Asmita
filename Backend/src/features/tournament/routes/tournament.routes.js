@@ -18,6 +18,7 @@ router.post('/stages/:id/round-robin', c.generateRoundRobin);
 // Fixture / bracket editor
 router.get('/overview', c.overview);
 router.put('/matches/:id/slots', c.setMatchSlots);
+router.put('/matches/:id/entries', c.setMatchEntries);
 router.put('/matches/:id/complete', c.completeMatch);
 router.put('/matches/:id/reopen', c.reopenMatch);
 router.delete('/matches/:id', c.deleteMatch);

@@ -2,6 +2,7 @@ const db = require('../../../database/db');
 const tournamentService = require('../../tournament/services/tournament.service');
 const matchesRepository = require('../../matches/repositories/matches.repository');
 const auditService = require('../../audit/services/audit.service');
+const { mergeEntryUpdates, resolveEntries, summarizeEntries } = require('../../matches/utils/multiEntry');
 
 class LiveSportsService {
   async getLiveMatches(sportId = null) {
@@ -27,17 +28,32 @@ class LiveSportsService {
       };
     }
 
-    const { current_score_a, current_score_b, score_details } = scoreData;
+    const { current_score_a, current_score_b, score_details, entries } = scoreData;
+    const incomingEntries = entries !== undefined ? entries : score_details?.entries;
+    const existingEntries = Array.isArray(existing.score_details?.entries) ? existing.score_details.entries : [];
 
-    if (current_score_a === undefined || current_score_b === undefined) {
+    let nextDetails = score_details ? { ...(existing.score_details || {}), ...score_details } : existing.score_details;
+    let nextScoreA = current_score_a;
+    let nextScoreB = current_score_b;
+
+    if (incomingEntries !== undefined) {
+      const merged = mergeEntryUpdates(existingEntries, incomingEntries);
+      const resolved = await resolveEntries(db.isMemoryMode ? null : db, merged, db.isMemoryMode ? db.memoryStorage : null);
+      nextDetails = { ...(nextDetails || {}), event_type: 'multi', entries: resolved };
+      if (nextScoreA === undefined || nextScoreB === undefined) {
+        const summary = summarizeEntries(resolved);
+        if (nextScoreA === undefined) nextScoreA = summary.scoreA;
+        if (nextScoreB === undefined) nextScoreB = summary.scoreB;
+      }
+    } else if (nextScoreA === undefined || nextScoreB === undefined) {
       throw { statusCode: 400, message: 'current_score_a and current_score_b are required' };
     }
 
     // Persist to database
     const updated = await matchesRepository.update(targetId, {
-      current_score_a: String(current_score_a),
-      current_score_b: String(current_score_b),
-      score_details: score_details || existing.score_details,
+      current_score_a: String(nextScoreA),
+      current_score_b: String(nextScoreB),
+      score_details: nextDetails,
       last_score_update: new Date().toISOString()
     });
 
@@ -50,9 +66,9 @@ class LiveSportsService {
       entity: 'MATCH',
       entityId: targetId,
       details: {
-        scoreA: current_score_a,
-        scoreB: current_score_b,
-        scoreDetails: score_details
+        scoreA: nextScoreA,
+        scoreB: nextScoreB,
+        scoreDetails: nextDetails
       },
       ipAddress
     });

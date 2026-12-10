@@ -1,5 +1,26 @@
 const db = require('../../../database/db');
 
+function formatEntryLabel(entry) {
+  const name = String(entry.name || entry.full_name || 'TBD').trim();
+  return entry.college ? `${name} (${entry.college})` : name;
+}
+
+function enrichMatch(m) {
+  const details = m.score_details && typeof m.score_details === 'object' ? m.score_details : {};
+  const entries = Array.isArray(details.entries) ? details.entries : [];
+  const enriched = { ...m, score_details: details, entries };
+
+  if (!m.team_a_id && !m.team_b_id && entries.length >= 2) {
+    const mid = Math.ceil(entries.length / 2);
+    enriched.team_a_name = entries.slice(0, mid).map(formatEntryLabel).join(', ');
+    enriched.team_b_name = entries.slice(mid).map(formatEntryLabel).join(', ');
+    enriched.team_a_code = `ENTRIES (${entries.length})`;
+    enriched.team_b_code = details.event_label || m.round_name || 'HEAT';
+  }
+
+  return enriched;
+}
+
 class MatchesRepository {
   async getAll(filter = {}) {
     if (!db.isMemoryMode) {
@@ -44,7 +65,7 @@ class MatchesRepository {
 
         query += ` ORDER BY m.scheduled_start ASC`;
         const res = await db.query(query, params);
-        return res.rows;
+        return res.rows.map(enrichMatch);
       } catch (e) {}
     }
 
@@ -54,21 +75,21 @@ class MatchesRepository {
       const teamB = db.memoryStorage.teams.find(t => t.id === m.team_b_id);
       const venue = db.memoryStorage.venues.find(v => v.id === m.venue_id);
 
-      return {
+      return enrichMatch({
         ...m,
         sport_name: sport ? sport.name : 'Unknown',
         sport_element: sport ? sport.element : 'ether',
         scoring_type: sport ? sport.scoring_type : 'points',
-        team_a_name: teamA ? teamA.name : 'Team A',
-        team_a_code: teamA ? teamA.short_code : 'TMA',
-        team_a_logo: teamA ? teamA.logo_url : '🔥',
-        team_b_name: teamB ? teamB.name : 'Team B',
-        team_b_code: teamB ? teamB.short_code : 'TMB',
-        team_b_logo: teamB ? teamB.logo_url : '🛡️',
+        team_a_name: teamA ? teamA.name : 'TBD',
+        team_a_code: teamA ? teamA.short_code : 'TBD',
+        team_a_logo: teamA ? teamA.logo_url : null,
+        team_b_name: teamB ? teamB.name : 'TBD',
+        team_b_code: teamB ? teamB.short_code : 'TBD',
+        team_b_logo: teamB ? teamB.logo_url : null,
         venue_name: venue ? venue.name : 'TBD',
         venue_latitude: venue ? venue.latitude : null,
         venue_longitude: venue ? venue.longitude : null
-      };
+      });
     });
 
     if (filter.sportId) {
@@ -79,6 +100,12 @@ class MatchesRepository {
     }
     if (filter.status) {
       list = list.filter(m => m.status === filter.status);
+    }
+    if (filter.stageId) {
+      list = list.filter(m => m.stage_id === parseInt(filter.stageId, 10));
+    }
+    if (!filter.includeUnpublished) {
+      list = list.filter(m => m.is_published !== false);
     }
 
     return list.sort((a, b) => new Date(a.scheduled_start) - new Date(b.scheduled_start));
@@ -147,9 +174,12 @@ class MatchesRepository {
     const newMatch = {
       id,
       sport_id: parseInt(data.sport_id, 10),
-      team_a_id: parseInt(data.team_a_id, 10),
-      team_b_id: parseInt(data.team_b_id, 10),
+      team_a_id: data.team_a_id ? parseInt(data.team_a_id, 10) : null,
+      team_b_id: data.team_b_id ? parseInt(data.team_b_id, 10) : null,
       venue_id: data.venue_id ? parseInt(data.venue_id, 10) : null,
+      stage_id: data.stage_id ? parseInt(data.stage_id, 10) : null,
+      stage_slot: data.stage_slot ? parseInt(data.stage_slot, 10) : null,
+      is_published: data.is_published !== false,
       scheduled_start: data.scheduled_start,
       scheduled_end: data.scheduled_end || null,
       status: data.status || 'UPCOMING',

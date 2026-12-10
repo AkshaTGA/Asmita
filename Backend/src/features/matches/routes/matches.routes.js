@@ -10,6 +10,7 @@ router.get('/:id', optionalAuthenticate, matchesController.getMatchById);
 // Protected admin access: ADMIN
 router.post('/', authenticate, requireAdmin, matchesController.createMatch);
 router.put('/:id', authenticate, requireAdmin, matchesController.updateMatch);
+router.put('/:id/entries', authenticate, requireAdmin, matchesController.setMatchEntries);
 router.delete('/:id', authenticate, requireAdmin, matchesController.deleteMatch);
 
 module.exports = router;
