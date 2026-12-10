@@ -80,7 +80,7 @@ export default function FixturesPage() {
     const matchStatus = statusFilter === "ALL" || m.status === statusFilter;
     const matchDate =
       dateFilter === "ALL" ||
-      (m.start_time && m.start_time.startsWith(dateFilter));
+      ((m.start_time || m.scheduled_start) && (m.start_time || m.scheduled_start).startsWith(dateFilter));
 
     return matchSearch && matchSport && matchVenue && matchStatus && matchDate;
   });
@@ -237,7 +237,7 @@ export default function FixturesPage() {
                       {m.sport_name}
                     </span>
                     <span className="text-[var(--muted)]">&middot;</span>
-                    <span className="text-[var(--muted)]">{m.round || "Prelims"}</span>
+                    <span className="text-[var(--muted)]">{m.round || m.round_name || "Prelims"}</span>
                   </div>
 
                   <span
@@ -278,8 +278,8 @@ export default function FixturesPage() {
                   <div className="flex items-center gap-3">
                     <span className="flex items-center gap-1 font-mono">
                       <Clock className="w-3.5 h-3.5 text-[var(--muted)]" />
-                      {m.start_time
-                        ? new Date(m.start_time).toLocaleTimeString([], {
+                      {(m.start_time || m.scheduled_start)
+                        ? new Date(m.start_time || m.scheduled_start).toLocaleTimeString([], {
                             hour: "2-digit",
                             minute: "2-digit",
                           })

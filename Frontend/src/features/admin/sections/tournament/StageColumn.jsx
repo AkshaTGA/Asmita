@@ -31,6 +31,14 @@ function TeamLine({ name, id, source, score, win, showScore }) {
 
 export function MatchCard({ m, byId, stageById, selected, onToggleSelect, onEdit, onResult, onDelete }) {
   const played = m.status === 'COMPLETED' || m.status === 'LIVE';
+  const entries = Array.isArray(m.entries) && m.entries.length
+    ? m.entries
+    : (Array.isArray(m.score_details?.entries) ? m.score_details.entries : []);
+  const isMulti = !m.team_a_id && !m.team_b_id && entries.length >= 2;
+  const orderedEntries = isMulti
+    ? [...entries].sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999) || (a.lane ?? 0) - (b.lane ?? 0))
+    : [];
+
   return (
     <article className={`rounded-lg border p-2 ${selected ? 'border-[var(--ember)] bg-[var(--ember)]/5' : 'border-[var(--line)] bg-[var(--bg)]'}`} aria-label={`Match ${m.id}`}>
       <header className="mb-1 flex items-center justify-between gap-2 text-[11px] text-[var(--muted)]">
@@ -49,8 +57,27 @@ export function MatchCard({ m, byId, stageById, selected, onToggleSelect, onEdit
           <Badge tone={statusTone[m.status]}>{m.status}</Badge>
         </span>
       </header>
-      <TeamLine name={m.team_a_name} id={m.team_a_id} source={sourceText('a', m, byId, stageById)} score={m.current_score_a} showScore={played} win={m.status === 'COMPLETED' && m.winner_team_id === m.team_a_id} />
-      <TeamLine name={m.team_b_name} id={m.team_b_id} source={sourceText('b', m, byId, stageById)} score={m.current_score_b} showScore={played} win={m.status === 'COMPLETED' && m.winner_team_id === m.team_b_id} />
+      {isMulti ? (
+        <div className="space-y-1 px-1 py-0.5">
+          {orderedEntries.map((e, idx) => (
+            <div key={`${e.lane || idx}-${e.name}`} className={`flex items-center justify-between gap-2 rounded px-1.5 py-0.5 text-xs ${e.rank === 1 && m.status === 'COMPLETED' ? 'bg-green-500/10 font-bold' : ''}`}>
+              <span className="truncate text-[var(--text)]">
+                {e.rank ? `${e.rank}. ` : `${e.lane || idx + 1}. `}{e.name}{e.college ? ` (${e.college})` : ''}
+              </span>
+              {played && (e.score || e.medal) && (
+                <span className="shrink-0 tabular-nums text-[11px] text-[var(--muted)]">
+                  {[e.score, e.medal].filter(Boolean).join(' · ')}
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <>
+          <TeamLine name={m.team_a_name} id={m.team_a_id} source={sourceText('a', m, byId, stageById)} score={m.current_score_a} showScore={played} win={m.status === 'COMPLETED' && m.winner_team_id === m.team_a_id} />
+          <TeamLine name={m.team_b_name} id={m.team_b_id} source={sourceText('b', m, byId, stageById)} score={m.current_score_b} showScore={played} win={m.status === 'COMPLETED' && m.winner_team_id === m.team_b_id} />
+        </>
+      )}
       <p className="mt-1 truncate px-2 text-[11px] text-[var(--muted)]">{formatDateTime(m.scheduled_start)}{m.venue_name ? ` · ${m.venue_name}` : ''}</p>
       <div className="mt-1 flex justify-end gap-1">
         <Button size="sm" variant="ghost" aria-label="Enter result" onClick={() => onResult(m)}><ClipboardCheck className="h-4 w-4" /></Button>

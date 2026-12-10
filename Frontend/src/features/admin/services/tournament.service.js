@@ -12,6 +12,7 @@ export const tournamentAdminService = {
   generateRoundRobin: (id, data) => api.post(`/tournament/stages/${id}/round-robin`, data),
 
   setMatchSlots: (id, data) => api.put(`/tournament/matches/${id}/slots`, data),
+  setMatchEntries: (id, data) => api.put(`/tournament/matches/${id}/entries`, data),
   completeMatch: (id, data) => api.put(`/tournament/matches/${id}/complete`, data),
   reopenMatch: (id, data = {}) => api.put(`/tournament/matches/${id}/reopen`, data),
   deleteMatch: (id) => api.delete(`/tournament/matches/${id}`),

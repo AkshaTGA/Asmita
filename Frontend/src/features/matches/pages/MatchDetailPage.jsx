@@ -73,6 +73,13 @@ export default function MatchDetailPage() {
   }
 
   const details = match.score_details || {};
+  const entries = Array.isArray(match.entries) && match.entries.length
+    ? match.entries
+    : (Array.isArray(details.entries) ? details.entries : []);
+  const isMulti = !match.team_a_id && !match.team_b_id && entries.length >= 2;
+  const orderedEntries = isMulti
+    ? [...entries].sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999) || (a.lane ?? 0) - (b.lane ?? 0))
+    : [];
 
   return (
     <div className="space-y-8 pb-12">
@@ -119,6 +126,66 @@ export default function MatchDetailPage() {
         </div>
 
         {/* Big Athletic Scoreboard */}
+        {isMulti ? (
+          <div className="space-y-4 py-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-xl sm:text-2xl font-black text-white font-heading">
+                {match.round_name || match.sport_name} — {entries.length} Competitors
+              </h2>
+              {match.status === 'LIVE' && (
+                <div className="flex items-center gap-2">
+                  <p className="text-xs font-semibold text-red-400 animate-pulse flex items-center gap-1.5">
+                    <Activity className="w-3.5 h-3.5" />
+                    Live Auto-Sync Active
+                  </p>
+                  <button
+                    onClick={() => fetchMatch(true)}
+                    disabled={refreshing}
+                    className="p-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors"
+                    title="Manual refresh"
+                  >
+                    <RefreshCw className={`w-3 h-3 ${refreshing ? 'animate-spin' : ''}`} />
+                  </button>
+                </div>
+              )}
+              {match.status === 'COMPLETED' && (
+                <p className="text-xs font-semibold text-emerald-400 flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  Official Final Results
+                </p>
+              )}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {orderedEntries.map((entry, idx) => (
+                <div
+                  key={`${entry.lane || idx}-${entry.name}`}
+                  className={`p-3.5 rounded-2xl border flex items-center justify-between gap-3 ${
+                    entry.rank === 1 && match.status === 'COMPLETED'
+                      ? 'bg-amber-500/10 border-amber-500/40'
+                      : 'bg-slate-900/90 border-slate-800'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-white truncate">
+                      {entry.rank ? `#${entry.rank} ` : `Lane ${entry.lane || idx + 1} · `}{entry.name}
+                    </p>
+                    {entry.college && (
+                      <p className="text-xs text-slate-400 truncate">{entry.college}</p>
+                    )}
+                  </div>
+                  <div className="text-right shrink-0">
+                    {entry.score && (
+                      <p className="font-mono font-bold text-amber-400 text-sm">{entry.score}</p>
+                    )}
+                    {entry.medal && (
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">{entry.medal}</p>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
         <div className="grid grid-cols-1 md:grid-cols-3 items-center gap-6 py-4">
           {/* Team A */}
           <div className="text-center md:text-left space-y-2">
@@ -173,6 +240,7 @@ export default function MatchDetailPage() {
             </p>
           </div>
         </div>
+        )}
 
         {/* Venue link & timestamp */}
         <div className="pt-4 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-400">
@@ -263,7 +331,38 @@ export default function MatchDetailPage() {
             </div>
           )}
 
-          {!details.quarter && !details.half && !details.sets && !details.event && (
+          {/* Multi-entry competitor table */}
+          {isMulti && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs text-slate-300">
+                <thead className="border-b border-slate-800 text-[11px] uppercase text-slate-400">
+                  <tr>
+                    <th className="py-2 pr-3">Lane</th>
+                    <th className="py-2 pr-3">Athlete</th>
+                    <th className="py-2 pr-3">College</th>
+                    <th className="py-2 pr-3">Result</th>
+                    <th className="py-2 text-right">Rank / Medal</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/60">
+                  {orderedEntries.map((entry, idx) => (
+                    <tr key={`${entry.lane || idx}-${entry.name}`}>
+                      <td className="py-2 pr-3 font-mono text-slate-400">{entry.lane || idx + 1}</td>
+                      <td className="py-2 pr-3 font-semibold text-white">{entry.name}</td>
+                      <td className="py-2 pr-3 text-slate-400">{entry.college || '—'}</td>
+                      <td className="py-2 pr-3 font-mono text-amber-400">{entry.score || '—'}</td>
+                      <td className="py-2 text-right font-mono">
+                        {entry.rank ? `#${entry.rank}` : '—'}
+                        {entry.medal ? ` (${entry.medal.toUpperCase()})` : ''}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {!isMulti && !details.quarter && !details.half && !details.sets && !details.event && (
             <div className="p-6 text-center text-slate-500 text-xs">
               Standard scoring active. No additional sub-period details reported.
             </div>
