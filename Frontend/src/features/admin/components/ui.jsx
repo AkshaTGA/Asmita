@@ -9,7 +9,7 @@ export function cx(...parts) {
 }
 
 export const inputClass =
-  'w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)] placeholder:text-[var(--muted)] focus:outline-none focus:border-[var(--ember)] focus:ring-1 focus:ring-[var(--ember)]';
+  'w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3 py-2 text-base sm:text-sm text-[var(--text)] placeholder:text-[var(--muted)] focus:outline-none focus:border-[var(--ember)] focus:ring-1 focus:ring-[var(--ember)]';
 
 const buttonStyles = {
   primary: 'bg-[var(--ember)] text-white hover:bg-[var(--ember-strong)]',
@@ -26,7 +26,7 @@ export function Button({ variant = 'primary', size = 'md', loading, className, c
       disabled={props.disabled || loading}
       className={cx(
         'inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed',
-        size === 'sm' ? 'px-2.5 py-1.5 text-xs' : 'px-4 py-2 text-sm',
+        size === 'sm' ? 'min-h-[36px] sm:min-h-0 px-2.5 py-1.5 text-xs' : 'min-h-[42px] sm:min-h-0 px-4 py-2 text-sm',
         buttonStyles[variant],
         className
       )}

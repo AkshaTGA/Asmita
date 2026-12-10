@@ -135,11 +135,19 @@ class TournamentService {
   // Everything the fixture/bracket editor needs for one sport.
   async overview(sportId) {
     const sid = requireInt(sportId, 'sportId');
-    const [stages, matches] = await Promise.all([
+    const [stages, matches, participantsRes] = await Promise.all([
       this.listStages(sid),
-      matchesRepository.getAll({ sportId: sid, includeUnpublished: true })
+      matchesRepository.getAll({ sportId: sid, includeUnpublished: true }),
+      db.query(
+        `SELECT p.id, p.team_id, p.full_name, p.role, t.name AS team_name, t.college_name
+         FROM participants p
+         JOIN teams t ON t.id = p.team_id
+         WHERE t.sport_id = $1
+         ORDER BY t.name ASC, p.full_name ASC`,
+        [sid]
+      )
     ]);
-    return { stages, matches };
+    return { stages, matches, participants: participantsRes.rows || [] };
   }
 
   // ---------- Fixture generation ----------

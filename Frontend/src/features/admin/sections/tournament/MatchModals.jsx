@@ -15,7 +15,7 @@ const getEntries = (m) => (
 );
 
 /** Create or edit a fixture: who plays (fixed / TBD / rule / multi-entry race), when, where, which stage, visibility. */
-export function MatchEditorModal({ match, defaultStageId, sportId, stages, matches, teams, venues, onClose, onSaved }) {
+export function MatchEditorModal({ match, defaultStageId, sportId, stages, matches, teams, venues, participants = [], onClose, onSaved }) {
   const { notify } = useToast();
   const isNew = !match;
   const existingEntries = getEntries(match);
@@ -168,7 +168,7 @@ export function MatchEditorModal({ match, defaultStageId, sportId, stages, match
             </>
           ) : (
             <div className="space-y-2 rounded-lg border border-[var(--line)] p-3">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-bold uppercase tracking-wide text-[var(--muted)]">Competitors ({entries.length})</span>
                 <Button
                   size="sm"
@@ -178,22 +178,56 @@ export function MatchEditorModal({ match, defaultStageId, sportId, stages, match
                   + Add competitor
                 </Button>
               </div>
+              {participants.length > 0 && (
+                <select
+                  aria-label="Quick add registered athlete"
+                  className={`${inputClass} !py-1.5`}
+                  value=""
+                  onChange={(e) => {
+                    const pid = Number(e.target.value);
+                    const p = participants.find((x) => x.id === pid);
+                    if (!p) return;
+                    setEntries((prev) => {
+                      if (prev.some((row) => row.participant_id === p.id)) return prev;
+                      const emptyIdx = prev.findIndex((row) => !row.name.trim() && !row.participant_id);
+                      const rowData = {
+                        lane: emptyIdx !== -1 ? emptyIdx + 1 : prev.length + 1,
+                        name: p.full_name,
+                        college: p.college_name || p.team_name || '',
+                        team_id: String(p.team_id),
+                        participant_id: p.id
+                      };
+                      if (emptyIdx !== -1) {
+                        return prev.map((r, i) => (i === emptyIdx ? rowData : r));
+                      }
+                      return [...prev, rowData];
+                    });
+                  }}
+                >
+                  <option value="">+ Quick pick registered athlete…</option>
+                  {participants.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.full_name} ({p.college_name || p.team_name})
+                    </option>
+                  ))}
+                </select>
+              )}
               {entries.map((entry, idx) => (
-                <div key={idx} className="grid grid-cols-12 gap-1.5 items-center">
+                <div key={idx} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center rounded-lg border border-[var(--line)]/60 p-2 sm:border-0 sm:p-0">
                   <input
-                    className={`${inputClass} col-span-4 !py-1.5`}
+                    className={`${inputClass} sm:col-span-4 !py-1.5`}
                     placeholder={`Runner ${idx + 1}`}
                     value={entry.name}
-                    onChange={(e) => updateEntry(idx, { name: e.target.value })}
+                    onChange={(e) => updateEntry(idx, { name: e.target.value, participant_id: null })}
                   />
                   <input
-                    className={`${inputClass} col-span-3 !py-1.5`}
+                    className={`${inputClass} sm:col-span-3 !py-1.5`}
                     placeholder="College"
                     value={entry.college}
                     onChange={(e) => updateEntry(idx, { college: e.target.value })}
                   />
                   <select
-                    className={`${inputClass} col-span-4 !py-1.5`}
+                    className={`${inputClass} sm:col-span-4 !py-1.5`}
                     value={entry.team_id}
                     onChange={(e) => updateEntry(idx, { team_id: e.target.value })}
                   >
@@ -202,12 +236,12 @@ export function MatchEditorModal({ match, defaultStageId, sportId, stages, match
                   </select>
                   <button
                     type="button"
-                    className="col-span-1 text-xs font-bold text-red-500 hover:text-red-400 disabled:opacity-30"
+                    className="sm:col-span-1 min-h-[36px] sm:min-h-0 rounded border border-red-500/30 sm:border-0 text-xs font-bold text-red-500 hover:text-red-400 disabled:opacity-30"
                     disabled={entries.length <= 2}
                     aria-label="Remove competitor"
                     onClick={() => setEntries((prev) => prev.filter((_, i) => i !== idx))}
                   >
-                    ×
+                    Remove
                   </button>
                 </div>
               ))}
@@ -303,6 +337,32 @@ export function ResultModal({ match, onClose, onSaved }) {
     points: e.points !== '' ? Number(e.points) : 0
   }));
 
+  const stepScore = (setter, cur, delta) => {
+    const n = parseInt(cur, 10);
+    const base = Number.isNaN(n) ? 0 : n;
+    setter(String(Math.max(0, base + delta)));
+  };
+
+  const assignPlace = (idx, place) => {
+    const placeMeta = {
+      1: { medal: 'gold', points: '10' },
+      2: { medal: 'silver', points: '7' },
+      3: { medal: 'bronze', points: '5' }
+    };
+    const pStr = place ? String(place) : '';
+    setEntries((prev) => prev.map((row, i) => {
+      if (i === idx) {
+        if (!place) return { ...row, rank: '', medal: '', points: '0' };
+        const meta = placeMeta[place] || { medal: '', points: row.points || '0' };
+        return { ...row, rank: pStr, medal: meta.medal, points: meta.points };
+      }
+      if (place && row.rank === pStr) {
+        return { ...row, rank: '', medal: '', points: '0' };
+      }
+      return row;
+    }));
+  };
+
   const complete = () => (
     isMulti
       ? tournament.completeMatch(match.id, { entries: entryPayload(), remarks: remarks || undefined })
@@ -326,25 +386,44 @@ export function ResultModal({ match, onClose, onSaved }) {
               : 'Completing a match updates standings and moves the winner (or loser) into the matches it feeds.'}
           </p>
           {isMulti ? (
-            <div className="space-y-2 max-h-[45vh] overflow-y-auto pr-1">
+            <div className="space-y-2.5 max-h-[50vh] overflow-y-auto pr-1">
               {entries.map((entry, idx) => (
                 <div key={`${entry.lane}-${entry.name}`} className="rounded-lg border border-[var(--line)] p-2.5 space-y-2">
-                  <div className="text-xs font-bold text-[var(--text)]">
-                    Lane {entry.lane} · {entry.name}{entry.college ? ` (${entry.college})` : ''}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs font-bold text-[var(--text)]">
+                      Lane {entry.lane} · {entry.name}{entry.college ? ` (${entry.college})` : ''}
+                    </div>
+                    <div className="flex items-center gap-1">
+                      {[1, 2, 3].map((p) => (
+                        <button
+                          key={p}
+                          type="button"
+                          onClick={() => assignPlace(idx, entry.rank === String(p) ? null : p)}
+                          className={`rounded px-2 py-1 text-[11px] font-bold border transition ${
+                            entry.rank === String(p)
+                              ? 'bg-[var(--ember)] text-white border-[var(--ember)]'
+                              : 'border-[var(--line-strong)] text-[var(--text)] hover:bg-[var(--surface-2)]'
+                          }`}
+                        >
+                          {p === 1 ? '1st' : p === 2 ? '2nd' : '3rd'}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                  <div className="grid grid-cols-4 gap-2">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     <Field label="Rank">
                       <input
                         type="number"
+                        inputMode="numeric"
                         min="1"
-                        className={`${inputClass} !py-1`}
+                        className={`${inputClass} !py-1.5`}
                         value={entry.rank}
                         onChange={(e) => setEntries((prev) => prev.map((r, i) => i === idx ? { ...r, rank: e.target.value } : r))}
                       />
                     </Field>
                     <Field label="Score / Time">
                       <input
-                        className={`${inputClass} !py-1`}
+                        className={`${inputClass} !py-1.5`}
                         placeholder="e.g. 10.82s"
                         value={entry.score}
                         onChange={(e) => setEntries((prev) => prev.map((r, i) => i === idx ? { ...r, score: e.target.value } : r))}
@@ -352,7 +431,7 @@ export function ResultModal({ match, onClose, onSaved }) {
                     </Field>
                     <Field label="Medal">
                       <select
-                        className={`${inputClass} !py-1`}
+                        className={`${inputClass} !py-1.5`}
                         value={entry.medal}
                         onChange={(e) => setEntries((prev) => prev.map((r, i) => i === idx ? { ...r, medal: e.target.value } : r))}
                       >
@@ -365,8 +444,9 @@ export function ResultModal({ match, onClose, onSaved }) {
                     <Field label="Pts">
                       <input
                         type="number"
+                        inputMode="numeric"
                         min="0"
-                        className={`${inputClass} !py-1`}
+                        className={`${inputClass} !py-1.5`}
                         value={entry.points}
                         onChange={(e) => setEntries((prev) => prev.map((r, i) => i === idx ? { ...r, points: e.target.value } : r))}
                       />
@@ -377,13 +457,31 @@ export function ResultModal({ match, onClose, onSaved }) {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-3">
-                <Field label={match.team_a_name}>
-                  <input className={inputClass} value={a} onChange={(e) => setA(e.target.value)} />
-                </Field>
-                <Field label={match.team_b_name}>
-                  <input className={inputClass} value={b} onChange={(e) => setB(e.target.value)} />
-                </Field>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Field label={match.team_a_name}>
+                    <input className={inputClass} inputMode="numeric" value={a} onChange={(e) => setA(e.target.value)} />
+                  </Field>
+                  <div className="flex gap-1">
+                    {[-1, 1, 2, 3].map((d) => (
+                      <Button key={d} size="sm" variant="secondary" className="flex-1" onClick={() => stepScore(setA, a, d)}>
+                        {d > 0 ? `+${d}` : d}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <Field label={match.team_b_name}>
+                    <input className={inputClass} inputMode="numeric" value={b} onChange={(e) => setB(e.target.value)} />
+                  </Field>
+                  <div className="flex gap-1">
+                    {[-1, 1, 2, 3].map((d) => (
+                      <Button key={d} size="sm" variant="secondary" className="flex-1" onClick={() => stepScore(setB, b, d)}>
+                        {d > 0 ? `+${d}` : d}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
               </div>
               <Field label="Winner" hint={`Leave on “By score” unless the winner differs from the score (e.g. a shoot-out).${done && recorded ? ` Currently recorded: ${recorded}.` : ''}`}>
                 <select className={inputClass} value={winner} onChange={(e) => setWinner(e.target.value)}>

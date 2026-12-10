@@ -11,6 +11,7 @@ import {
   Medal,
   Menu,
   Network,
+  Radio,
   Trophy,
   Users,
   UserCog,
@@ -19,6 +20,7 @@ import {
 import { useAuth } from '../../auth/AuthContext';
 import { ToastProvider, cx } from '../components/ui';
 import OverviewSection from '../sections/OverviewSection';
+import QuickScoreSection from '../sections/QuickScoreSection';
 import TournamentSection from '../sections/TournamentSection';
 import LeaderboardSection from '../sections/LeaderboardSection';
 import ScheduleSection from '../sections/ScheduleSection';
@@ -35,6 +37,7 @@ const GROUPS = [
     label: 'Tournament',
     sections: [
       { id: 'overview', label: 'Overview', icon: LayoutDashboard, Component: OverviewSection },
+      { id: 'quick-score', label: 'Live & Quick Score', icon: Radio, Component: QuickScoreSection },
       { id: 'tournament', label: 'Fixtures & Bracket', icon: Network, Component: TournamentSection },
       { id: 'leaderboard', label: 'Leaderboard', icon: Medal, Component: LeaderboardSection },
       { id: 'schedule', label: 'Schedule', icon: CalendarDays, Component: ScheduleSection },

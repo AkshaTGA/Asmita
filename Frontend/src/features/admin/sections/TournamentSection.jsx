@@ -51,6 +51,7 @@ function Bracket() {
 
   const stages = data ? data.stages : [];
   const matches = data ? data.matches : [];
+  const participants = data ? (data.participants || []) : [];
   const selection = useSelection(matches);
   const byId = useMemo(() => Object.fromEntries(matches.map((m) => [m.id, m])), [matches]);
   const stageById = useMemo(() => Object.fromEntries(stages.map((s) => [s.id, s])), [stages]);
@@ -86,7 +87,7 @@ function Bracket() {
     }
   };
 
-  const shared = { sportId, stages, matches, teams, venues, onClose: close, onSaved: load };
+  const shared = { sportId, stages, matches, teams, venues, participants, onClose: close, onSaved: load };
 
   return (
     <div className="space-y-4">
@@ -143,7 +144,7 @@ function Bracket() {
       ) : stages.length === 0 && unstaged.length === 0 ? (
         <Card><EmptyState title="No stages or fixtures for this sport yet" hint="Start with “Add stage”, e.g. Quarter-final, Semi-final, Final." /></Card>
       ) : (
-        <div className="flex gap-4 overflow-x-auto pb-3" role="region" aria-label="Bracket stages">
+        <div className="flex flex-col lg:flex-row gap-4 lg:overflow-x-auto pb-3" role="region" aria-label="Bracket stages">
           {stages.map((s, i) => (
             <StageColumn
               key={s.id}

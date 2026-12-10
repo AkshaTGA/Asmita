@@ -96,7 +96,7 @@ export default function StageColumn({ stage, matches, byId, stageById, selectedI
   const someSelected = selectedInStage > 0 && selectedInStage < matchIds.length;
 
   return (
-    <section className="w-72 shrink-0 rounded-xl border border-[var(--line)] bg-[var(--surface)]" aria-label={stage ? stage.name : 'Fixtures without a stage'}>
+    <section className="w-full lg:w-72 shrink-0 rounded-xl border border-[var(--line)] bg-[var(--surface)]" aria-label={stage ? stage.name : 'Fixtures without a stage'}>
       <header className="space-y-2 border-b border-[var(--line)] p-3">
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-start gap-2">

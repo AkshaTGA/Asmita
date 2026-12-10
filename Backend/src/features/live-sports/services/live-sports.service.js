@@ -22,19 +22,33 @@ class LiveSportsService {
     }
 
     if (existing.status !== 'LIVE') {
-      throw {
-        statusCode: 400,
-        message: `Cannot update score: Match status is '${existing.status}'. Match must be LIVE to update scores.`
-      };
+      if (!(scoreData.auto_live === true && existing.status === 'UPCOMING')) {
+        throw {
+          statusCode: 400,
+          message: `Cannot update score: Match status is '${existing.status}'. Match must be LIVE to update scores.`
+        };
+      }
     }
 
-    const { current_score_a, current_score_b, score_details, entries } = scoreData;
+    const { current_score_a, current_score_b, delta_a, delta_b, score_details, entries, auto_live } = scoreData;
     const incomingEntries = entries !== undefined ? entries : score_details?.entries;
     const existingEntries = Array.isArray(existing.score_details?.entries) ? existing.score_details.entries : [];
 
     let nextDetails = score_details ? { ...(existing.score_details || {}), ...score_details } : existing.score_details;
     let nextScoreA = current_score_a;
     let nextScoreB = current_score_b;
+
+    if (delta_a !== undefined || delta_b !== undefined) {
+      const baseA = parseInt(existing.current_score_a, 10) || 0;
+      const baseB = parseInt(existing.current_score_b, 10) || 0;
+      const dA = delta_a !== undefined ? parseInt(delta_a, 10) : 0;
+      const dB = delta_b !== undefined ? parseInt(delta_b, 10) : 0;
+      if (Number.isNaN(dA) || Number.isNaN(dB)) {
+        throw { statusCode: 400, message: 'delta_a and delta_b must be integers' };
+      }
+      if (nextScoreA === undefined) nextScoreA = String(Math.max(0, baseA + dA));
+      if (nextScoreB === undefined) nextScoreB = String(Math.max(0, baseB + dB));
+    }
 
     if (incomingEntries !== undefined) {
       const merged = mergeEntryUpdates(existingEntries, incomingEntries);
@@ -45,17 +59,24 @@ class LiveSportsService {
         if (nextScoreA === undefined) nextScoreA = summary.scoreA;
         if (nextScoreB === undefined) nextScoreB = summary.scoreB;
       }
-    } else if (nextScoreA === undefined || nextScoreB === undefined) {
-      throw { statusCode: 400, message: 'current_score_a and current_score_b are required' };
+    } else if (nextScoreA === undefined && nextScoreB === undefined) {
+      throw { statusCode: 400, message: 'current_score_a/current_score_b, delta_a/delta_b, or entries is required' };
+    } else {
+      if (nextScoreA === undefined) nextScoreA = existing.current_score_a ?? '0';
+      if (nextScoreB === undefined) nextScoreB = existing.current_score_b ?? '0';
     }
 
     // Persist to database
-    const updated = await matchesRepository.update(targetId, {
+    const updatePatch = {
       current_score_a: String(nextScoreA),
       current_score_b: String(nextScoreB),
       score_details: nextDetails,
       last_score_update: new Date().toISOString()
-    });
+    };
+    if (auto_live === true && existing.status === 'UPCOMING') {
+      updatePatch.status = 'LIVE';
+    }
+    const updated = await matchesRepository.update(targetId, updatePatch);
 
     const fullMatch = await matchesRepository.getById(targetId);
 
